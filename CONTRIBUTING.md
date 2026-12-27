@@ -84,31 +84,44 @@ docker compose up --build
 - **API:** `http://localhost:5000`
 - Persistent data is stored in the `api_data` Docker volume.
 
-### Option C — Electron Desktop App
+### Option C — Electron Desktop App (Windows, macOS, Linux)
 
 ```bash
 # Run locally in Electron
 pnpm dev:desktop
 
-# Build standalone Windows installer (.exe)
-pnpm build:desktop
+# Build installer for your current OS
+pnpm build:desktop          # Windows (.exe)
+pnpm build:desktop:mac      # macOS (.dmg & .zip) — build on macOS or GitHub Actions
+pnpm build:desktop:linux    # Linux (.AppImage & .deb) — build on Linux or GitHub Actions
 ```
 
-Output installer: `apps/desktop/release/knault Setup 1.0.0.exe` (local `.env` and `data/` are excluded automatically).
+Output installers are written to `apps/desktop/release/` (local `.env` and `data/` are excluded automatically). Push a `v*` tag or run `.github/workflows/release.yml` manually to build Windows, macOS, and Linux installers together.
 
 ---
 
 ## Testing & Building
 
-### Run Offline Tests
+### Verify Everything (Build + Typecheck + Tests)
 
 ```bash
-pnpm test
+pnpm verify
 ```
 
-All tests run completely offline without making any AI API calls.
+### Run Tests Only
 
-### Build All Workspaces
+```bash
+# Run all Vitest suites (api + web)
+pnpm test
+
+# Run individually
+pnpm --filter @knowledge-vault/api test
+pnpm --filter @knowledge-vault/web test
+```
+
+All tests run completely offline without making any AI API calls or touching production data.
+
+### Build Code Workspaces
 
 ```bash
 pnpm --filter @knowledge-vault/shared build

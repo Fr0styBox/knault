@@ -1,6 +1,6 @@
 # 01 — Architecture Overview
 
-*Last checked: 2026-12-25*
+*Last checked: 2026-12-27*
 
 ## Layers
 
@@ -27,4 +27,7 @@
 ## Desktop Runtime Notes
 
 - Electron (`apps/desktop/main.cjs`) opens the window immediately and starts the embedded `server.cjs` API in parallel; `useVaultState.ts` retries startup requests so no false offline banner flashes.
+- Window chrome adapts per OS: Windows uses `titleBarStyle: 'hidden'` + synced `titleBarOverlay` (`pr-36` in `Navbar.tsx`); macOS uses `titleBarStyle: 'hiddenInset'` with `trafficLightPosition` (plus top/left clearance in `Sidebar.tsx`, `Navbar.tsx`, and `AppLayout.tsx`); Linux uses the native OS window frame.
+- Embedded API shutdown runs in `before-quit` (not `window-all-closed` on `darwin`) so reopening from the macOS Dock keeps the backend running, and `activate` calls `startEmbeddedApiIfNeeded()` as a fallback.
+- `apps/desktop/build/icon.png` is `1024x1024` RGBA so `electron-builder` generates crisp Windows, macOS (`.icns`), and Linux icons.
 - `VITE_OFFLINE_DESKTOP=true` disables web-only auth/landing (`apps/web/src/config/appMode.ts`).

@@ -2,7 +2,7 @@
 
 Topic-based documentation optimized for fast lookup and one-line updates.
 
-*Last checked: 2026-12-25*
+*Last checked: 2026-12-27*
 
 | Topic | File | Covers |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Topic-based documentation optimized for fast lookup and one-line updates.
 | API | [api/01-endpoints.md](./api/01-endpoints.md) | All `/api/*` REST endpoints and source files |
 | Setup | [setup/01-getting-started.md](./setup/01-getting-started.md) | Prerequisites, install, Web/Docker/Desktop run |
 | Config | [config/01-env-variables.md](./config/01-env-variables.md) | Environment variables, defaults, scopes |
-| Testing | [testing/01-running-tests.md](./testing/01-running-tests.md) | Offline Node.js unit test suite map |
+| Testing | [testing/01-running-tests.md](./testing/01-running-tests.md) | Vitest API, RAG, and frontend suite maps & CI |
 | Troubleshooting | [troubleshooting/01-common-issues.md](./troubleshooting/01-common-issues.md) | Known API, Electron, and Git issues & fixes |
 | Changelog | [CHANGELOG.md](./CHANGELOG.md) | Notable releases and changes |
 

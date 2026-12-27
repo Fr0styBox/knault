@@ -130,7 +130,15 @@ export function AppLayout({ vault, onLogout, children }: AppLayoutProps) {
           onClick={() => setSidebarCollapsed(false)}
           title="Show sidebar (Ctrl+L)"
           aria-label="Show sidebar"
-          className="app-no-drag fixed top-2.5 left-3 z-40 rounded-xl shadow-md hover:scale-105 transition-transform cursor-pointer"
+          className={`app-no-drag fixed left-3 z-40 rounded-xl shadow-md hover:scale-105 transition-transform cursor-pointer ${
+            typeof window !== 'undefined' &&
+            (window as { knaultDesktop?: { isDesktop?: boolean; platform?: string } })
+              .knaultDesktop?.isDesktop &&
+            (window as { knaultDesktop?: { isDesktop?: boolean; platform?: string } })
+              .knaultDesktop?.platform === 'darwin'
+              ? 'top-10'
+              : 'top-2.5'
+          }`}
         >
           <Logo size={36} className="pointer-events-none" />
         </button>

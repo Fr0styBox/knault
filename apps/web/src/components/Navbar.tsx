@@ -13,18 +13,24 @@ export function Navbar({
   onShowSidebar,
   currentFolderName,
 }: NavbarProps) {
-  const isDesktop =
-    typeof window !== 'undefined' &&
-    Boolean(
-      (window as { knaultDesktop?: { isDesktop?: boolean } }).knaultDesktop
-        ?.isDesktop,
-    );
+  const desktop =
+    typeof window !== 'undefined'
+      ? (
+          window as {
+            knaultDesktop?: { isDesktop?: boolean; platform?: string };
+          }
+        ).knaultDesktop
+      : undefined;
+  const isDesktop = Boolean(desktop?.isDesktop);
+  const isWinDesktop =
+    isDesktop && (desktop?.platform === 'win32' || !desktop?.platform);
+  const isMacDesktop = isDesktop && desktop?.platform === 'darwin';
 
   return (
     <header
       className={`h-14 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-3 transition-colors ${
-        sidebarCollapsed ? 'pl-3' : 'pl-6 md:pl-8'
-      } ${isDesktop ? 'pr-36' : 'pr-6 md:pr-8'}`}
+        sidebarCollapsed ? (isMacDesktop ? 'pl-20' : 'pl-3') : 'pl-6 md:pl-8'
+      } ${isWinDesktop ? 'pr-36' : 'pr-6 md:pr-8'}`}
     >
       {sidebarCollapsed && onShowSidebar && (
         <button

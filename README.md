@@ -14,8 +14,19 @@
 
 <p align="center">
   <a href="https://github.com/mohdaffan01/knault/releases/latest">
-    <img src="https://img.shields.io/badge/Download_for_Windows-v1.0.0_(.exe)-212730?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows" />
+    <img src="https://img.shields.io/badge/Windows-.exe-212730?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows" />
   </a>
+  <a href="https://github.com/mohdaffan01/knault/releases/latest">
+    <img src="https://img.shields.io/badge/macOS-.dmg_%7C_.zip-212730?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS" />
+  </a>
+  <a href="https://github.com/mohdaffan01/knault/releases/latest">
+    <img src="https://img.shields.io/badge/Linux-.AppImage_%7C_.deb-212730?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux" />
+  </a>
+</p>
+
+<p align="center">
+  <sub>Cross-platform desktop builds are generated via GitHub Actions (<code>.github/workflows/release.yml</code>).<br/>
+  <strong>macOS (unsigned):</strong> if Gatekeeper blocks first launch, right-click → <em>Open</em> or run <code>xattr -cr /Applications/knault.app</code>. &nbsp;•&nbsp; <strong>Linux AppImage:</strong> run <code>chmod +x knault-*.AppImage</code>.</sub>
 </p>
 
 ---

@@ -5,6 +5,8 @@ const http = require('node:http');
 const path = require('node:path');
 
 const API_PORT = Number(process.env.PORT || 5000);
+const isWin = process.platform === 'win32';
+const isMac = process.platform === 'darwin';
 let apiProcess = null;
 let mainWindow = null;
 
@@ -32,7 +34,7 @@ async function waitForApi(timeoutMs = 15000) {
 }
 
 async function startEmbeddedApiIfNeeded() {
-  if (await isApiReachable()) {
+  if (apiProcess || (await isApiReachable())) {
     return;
   }
 
@@ -67,6 +69,13 @@ async function startEmbeddedApiIfNeeded() {
   await waitForApi();
 }
 
+function stopEmbeddedApi() {
+  if (apiProcess) {
+    apiProcess.kill();
+    apiProcess = null;
+  }
+}
+
 function getTitleBarOverlay(theme) {
   if (theme === 'light') {
     return { color: '#faf9f6', symbolColor: '#334155', height: 48 };
@@ -76,6 +85,18 @@ function getTitleBarOverlay(theme) {
 
 function createWindow() {
   const iconPath = path.join(__dirname, 'build', 'icon.png');
+  const windowChromeOptions = isWin
+    ? {
+        titleBarStyle: 'hidden',
+        titleBarOverlay: getTitleBarOverlay('dark'),
+      }
+    : isMac
+      ? {
+          titleBarStyle: 'hiddenInset',
+          trafficLightPosition: { x: 14, y: 14 },
+        }
+      : {};
+
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -84,9 +105,8 @@ function createWindow() {
     backgroundColor: '#1c2129',
     title: 'knault',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
-    autoHideMenuBar: true,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: getTitleBarOverlay('dark'),
+    autoHideMenuBar: !isMac,
+    ...windowChromeOptions,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -113,7 +133,7 @@ ipcMain.on('theme:changed', (_event, theme) => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const safeTheme = theme === 'light' ? 'light' : 'dark';
   mainWindow.setBackgroundColor(safeTheme === 'light' ? '#f8fafc' : '#1c2129');
-  if (typeof mainWindow.setTitleBarOverlay === 'function') {
+  if (isWin && typeof mainWindow.setTitleBarOverlay === 'function') {
     mainWindow.setTitleBarOverlay(getTitleBarOverlay(safeTheme));
   }
 });
@@ -128,16 +148,20 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
+      startEmbeddedApiIfNeeded().catch((err) => {
+        console.error('[knault desktop] Embedded API failed to start:', err);
+      });
     }
   });
 });
 
+app.on('before-quit', () => {
+  stopEmbeddedApi();
+});
+
 app.on('window-all-closed', () => {
-  if (apiProcess) {
-    apiProcess.kill();
-    apiProcess = null;
-  }
-  if (process.platform !== 'darwin') {
+  if (!isMac) {
+    stopEmbeddedApi();
     app.quit();
   }
 });

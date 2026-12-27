@@ -41,10 +41,22 @@ export function Sidebar({
   onCollapse,
   onLogout,
 }: SidebarProps) {
+  const desktop =
+    typeof window !== 'undefined'
+      ? (
+          window as {
+            knaultDesktop?: { isDesktop?: boolean; platform?: string };
+          }
+        ).knaultDesktop
+      : undefined;
+  const isMacDesktop = Boolean(desktop?.isDesktop && desktop?.platform === 'darwin');
+
   return (
     <aside
       style={{ width }}
-      className="h-full shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 px-4 pt-3 pb-4 flex flex-col gap-5 transition-colors overflow-hidden select-none"
+      className={`h-full shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 px-4 pb-4 flex flex-col gap-5 transition-colors overflow-hidden select-none ${
+        isMacDesktop ? 'pt-10' : 'pt-3'
+      }`}
     >
       <button
         type="button"
