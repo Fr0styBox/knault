@@ -1,6 +1,6 @@
 {
   "name": "@knowledge-vault/desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Electron desktop wrapper for knault (Knowledge Vault)",
   "main": "main.cjs",
