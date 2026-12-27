@@ -1,16 +1,19 @@
 {
   "name": "@knowledge-vault/desktop",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Electron desktop wrapper for knault (Knowledge Vault)",
+  "author": "mohdaffan01 <mohdaffan01@users.noreply.github.com>",
+  "homepage": "https://github.com/mohdaffan01/knault",
+  "desktopName": "knault",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win --dir",
-    "dist": "electron-builder --win",
-    "dist:win": "electron-builder --win",
-    "dist:mac": "electron-builder --mac",
-    "dist:linux": "electron-builder --linux"
+    "dist": "electron-builder --win --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
   },
   "build": {
     "appId": "com.knault.desktop",
@@ -55,6 +58,8 @@
         "AppImage",
         "deb"
       ],
+      "executableName": "knault",
+      "syncDesktopName": true,
       "icon": "build/icon.png",
       "category": "Education",
       "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
