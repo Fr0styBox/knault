@@ -8,11 +8,11 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 
 | Severity | Total | Fixed | Open |
 | --- | --- | --- | --- |
-| Critical | 1 | 0 | 1 |
+| Critical | 1 | 1 | 0 |
 | High | 17 | 0 | 17 |
-| Medium | 25 | 2 | 23 |
+| Medium | 25 | 8 | 17 |
 | Low | 15 | 0 | 15 |
-| **Total** | **58** | **2** | **56** |
+| **Total** | **58** | **9** | **49** |
 
 > Status key: `OPEN` = not fixed yet · `FIXED` = fixed and verified with tests.
 
@@ -22,7 +22,7 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 
 | ID | Status | Area | Problem (Simple English) | File | Fix |
 | --- | --- | --- | --- | --- | --- |
-| `C-01` | `OPEN` | Docker | Both Dockerfiles copy missing `tsconfig.json` instead of `tsconfig.base.json`, and `Dockerfile.api` uses Node 20 which crashes `pdfjs-dist` 6.5.x (`Promise.withResolvers`, `URL.parse`). | `Dockerfile.api:1,6,18`, `Dockerfile.web:1,9` | Copy `tsconfig.base.json` and switch Dockerfiles to `node:24-alpine`. |
+| `C-01` | `FIXED` | Docker | Both Dockerfiles copy missing `tsconfig.json` instead of `tsconfig.base.json`, and `Dockerfile.api` uses Node 20 which crashes `pdfjs-dist` 6.5.x (`Promise.withResolvers`, `URL.parse`). | `Dockerfile.api:1,6,18`, `Dockerfile.web:1,9`, `apps/desktop/bundle-api.mjs` | **Fixed (`abb4f2c`):** Copied `tsconfig.base.json` and upgraded Dockerfiles + `bundle-api.mjs` to Node 24. |
 
 ---
 
@@ -56,17 +56,17 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 | --- | --- | --- | --- | --- | --- |
 | `M-01` | `FIXED` | Config | Root `../../.env` loaded before `apps/api/.env`, so local `.env` could not override root values. | `apps/api/src/config/env.ts:4-7` | **Fixed 2026-12-29:** Load local `.env` first, then root fallback. Tested in `env.test.ts`. |
 | `M-02` | `FIXED` | API | Error handler returned HTTP `400` with raw `err.message` for all errors and skipped `res.headersSent`. | `apps/api/src/middleware/errorHandler.ts`, `apps/api/src/index.ts:60`, `apps/api/src/modules/documents/routes.ts:30-54` | **Fixed 2026-12-29:** Added shared `errorHandler` with `headersSent` guard, `413`/`400`/`500` mapping, and `5xx` redaction. Tested in `errorHandler.test.ts`. |
-| `M-03` | `OPEN` | API | Deleting a folder never calls `createdNoteStore.deleteByFolder`, leaving orphaned generated notes behind. | `apps/api/src/index.ts:49`, `apps/api/src/modules/documents/routes.ts:84-97` | Pass `createdNoteStore` to `createVaultRouter` and delete folder notes. |
-| `M-04` | `OPEN` | API | Deleting a document leaves orphaned child nodes, stale `totalPages`/`maxDepth`, and silently swallows vector delete errors. | `apps/api/src/modules/graph/vaultStore.ts:151-174`, `apps/api/src/modules/documents/routes.ts:304-308` | Reparent/clean descendants, recompute stats, and log vector delete errors. |
-| `M-05` | `OPEN` | API | Plain-object lookups don't use `Object.hasOwn`, so IDs like `toString` or `constructor` crash or return fake `200`. | `stickyNoteStore.ts`, `vaultStore.ts:146` | Use `Object.hasOwn` (or `Map` / `Object.create(null)`). |
-| `M-06` | `OPEN` | API | Missing request body/type checks (`req.body ?? {}`, `topK`, `customPrompt` length) and multer buffers up to 375 MB before checking if folder exists. | `apps/api/src/modules/documents/routes.ts:24-49,74,490,551`, `apps/api/src/modules/notes/routes.ts:43-57` | Validate types/limits and check folder existence before buffering uploads. |
+| `M-03` | `FIXED` | API | Deleting a folder never calls `createdNoteStore.deleteByFolder`, leaving orphaned generated notes behind. | `apps/api/src/index.ts:49`, `apps/api/src/modules/documents/routes.ts:84-97` | **Fixed (`acbe03f`):** Cascade folder note deletion in `DELETE /folders/:folderId`. |
+| `M-04` | `FIXED` | API | Deleting a document leaves orphaned child nodes, stale `totalPages`/`maxDepth`, and silently swallows vector delete errors. | `apps/api/src/modules/graph/vaultStore.ts:151-174`, `apps/api/src/modules/documents/routes.ts:304-308` | **Fixed (`acbe03f`):** Cleaned descendants, recomputed graph stats, and logged vector delete errors. |
+| `M-05` | `FIXED` | API | Plain-object lookups don't use `Object.hasOwn`, so IDs like `toString` or `constructor` crash or return fake `200`. | `stickyNoteStore.ts`, `vaultStore.ts:146` | **Fixed (`ba8f081`):** Guarded store lookups with `Object.hasOwn` + unit tests. |
+| `M-06` | `FIXED` | API | Missing request body/type checks (`req.body ?? {}`, `topK`, `customPrompt` length) and multer buffers up to 375 MB before checking if folder exists. | `apps/api/src/modules/documents/routes.ts:24-49,74,490,551`, `apps/api/src/modules/notes/routes.ts:43-57` | **Fixed (`53569b5`):** Added request validation and folder existence check before multer upload + tests. |
 | `M-07` | `OPEN` | API | Incremental merge failure logs a warning but still returns `201 Created` with `status: 'ready'` and no nodes in the graph. | `apps/api/src/modules/documents/routes.ts:226-230` | Surface the merge error in the response or attach under a fallback branch. |
 | `M-08` | `OPEN` | API | `buildNodeContentResponse` slices siblings across different documents and computes bad `effectiveRange` for multi-doc nodes. | `apps/api/src/modules/graph/contentService.ts:114-201` | Filter siblings strictly by matching `documentId`. |
 | `M-09` | `OPEN` | API | `PageStore.cache` grows forever with no limit, and every missing `documentId` scans `vectors.json` synchronously. | `apps/api/src/modules/graph/pageStore.ts:56,107` | Add cache eviction and skip vector scans for unknown IDs. |
 | `M-10` | `OPEN` | API | Saving any API key clears quota state for both providers, and `rebuild-graph` never records quota errors. | `apps/api/src/modules/settings/routes.ts:191-192`, `apps/api/src/modules/documents/routes.ts:446-450` | Only reset quota for the changed provider and record errors from `rebuild-graph`. |
 | `M-11` | `OPEN` | Security | `settings.json` saves plaintext API keys with default file permissions (`0644`). | `apps/api/src/modules/settings/routes.ts:50` | Use mode `0o700` for `data/` and `0o600` for `settings.json`. |
-| `M-12` | `OPEN` | RAG | `chromaStore` passes `embeddingFunction: undefined` instead of `null`, so ChromaDB v3 still invokes its default embedding function. | `apps/api/src/rag/chromaStore.ts:33` | Pass `embeddingFunction: null`. |
-| `M-13` | `OPEN` | RAG | `extractPdfPages` never calls `pdfDocument.destroy()` or `loadingTask.destroy()`, leaking memory on every PDF upload. | `apps/api/src/rag/extractor.ts:93-159` | Destroy both inside a `finally` block. |
+| `M-12` | `FIXED` | RAG | `chromaStore` passes `embeddingFunction: undefined` instead of `null`, so ChromaDB v3 still invokes its default embedding function. | `apps/api/src/rag/chromaStore.ts:33` | **Fixed (`aee9dee`):** Passed `embeddingFunction: null` to disable v3 default EF. |
+| `M-13` | `FIXED` | RAG | `extractPdfPages` never calls `pdfDocument.destroy()` or `loadingTask.destroy()`, leaking memory on every PDF upload. | `apps/api/src/rag/extractor.ts:93-159` | **Fixed (`0b29a34`):** Destroyed pdfjs pages, document, and `loadingTask` in `finally` + tests. |
 | `M-14` | `OPEN` | RAG | Non-429 error on the last Groq model stops 429 retries early; `response.json()` is unguarded across 3 AI clients. | `groqClient.ts:132,144`, `geminiHierarchy.ts:243`, `noteGenerator.ts:142` | Track `sawRateLimit` boolean and wrap `response.json()` in `try/catch`. |
 | `M-15` | `OPEN` | RAG | Groq note generation skips `stripOuterMarkdownFence`; Gemini checks empty after stripping and doesn't retry HTTP `502`. | `apps/api/src/modules/notes/noteGenerator.ts:153,159-166,241-250` | Strip fences on both paths, check emptiness after stripping, retry `502`. |
 | `M-16` | `OPEN` | RAG | `mergeNewBatchIntoExistingGraph` ignores `wrapper.sourceIds` (creates duplicate nodes); `consolidatePass1Tree` drops doc attribution on uncovered items. | `apps/api/src/rag/geminiHierarchy.ts:723-724,1018-1057` | Resolve `wrapper.sourceIds` into `coveredIds` and preserve `item.documentId`. |
