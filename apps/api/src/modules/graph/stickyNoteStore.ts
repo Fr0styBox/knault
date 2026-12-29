@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { readJsonFileSafe, writeJsonFileAtomic } from '../../lib/jsonFile.js';
 import type { StickyNote, StickyNoteColor } from '@knowledge-vault/shared';
 
 const NOTES_FILE = path.resolve(process.cwd(), 'data', 'sticky-notes.json');
@@ -29,18 +30,14 @@ export class StickyNoteStore {
   }
 
   private load(): Record<string, StickyNote[]> {
-    try {
-      if (!fs.existsSync(NOTES_FILE)) return {};
-      const parsed = JSON.parse(fs.readFileSync(NOTES_FILE, 'utf-8'));
-      return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch {
-      return {};
-    }
+    const parsed = readJsonFileSafe<unknown>(NOTES_FILE, {}, 'StickyNoteStore');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, StickyNote[]>)
+      : {};
   }
 
   private save(): void {
-    fs.mkdirSync(path.dirname(NOTES_FILE), { recursive: true });
-    fs.writeFileSync(NOTES_FILE, JSON.stringify(this.notesByFolder, null, 2), 'utf-8');
+    writeJsonFileAtomic(NOTES_FILE, this.notesByFolder, true);
   }
 
   listByFolder(folderId: string): StickyNote[] {

@@ -1,7 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { readJsonFileSafe, writeJsonFileAtomic } from '../../lib/jsonFile.js';
 import type { AiProvider, RagSystem } from '../../rag/pipeline.js';
 
 interface StoredSettings {
@@ -13,30 +13,27 @@ interface StoredSettings {
 const SETTINGS_FILE = path.resolve(process.cwd(), 'data', 'settings.json');
 
 export function loadStoredSettings(): StoredSettings {
-  try {
-    if (!fs.existsSync(SETTINGS_FILE)) return {};
-    const raw = fs.readFileSync(SETTINGS_FILE, 'utf-8');
-    const parsed = JSON.parse(raw) as StoredSettings;
-    return {
-      provider:
-        parsed.provider === 'groq' || parsed.provider === 'gemini'
-          ? parsed.provider
-          : undefined,
-      geminiApiKey:
-        typeof parsed.geminiApiKey === 'string'
-          ? parsed.geminiApiKey.trim()
-          : '',
-      groqApiKey:
-        typeof parsed.groqApiKey === 'string' ? parsed.groqApiKey.trim() : '',
-    };
-  } catch {
-    return {};
-  }
+  const parsed = readJsonFileSafe<Partial<StoredSettings> | null>(
+    SETTINGS_FILE,
+    null,
+    'Settings',
+  );
+  if (!parsed || typeof parsed !== 'object') return {};
+  return {
+    provider:
+      parsed.provider === 'groq' || parsed.provider === 'gemini'
+        ? parsed.provider
+        : undefined,
+    geminiApiKey:
+      typeof parsed.geminiApiKey === 'string'
+        ? parsed.geminiApiKey.trim()
+        : '',
+    groqApiKey:
+      typeof parsed.groqApiKey === 'string' ? parsed.groqApiKey.trim() : '',
+  };
 }
 
 function saveSettingsToDisk(settings: StoredSettings): void {
-  const dir = path.dirname(SETTINGS_FILE);
-  fs.mkdirSync(dir, { recursive: true });
   const clean: StoredSettings = {};
   if (settings.provider === 'groq' || settings.provider === 'gemini') {
     clean.provider = settings.provider;
@@ -47,7 +44,10 @@ function saveSettingsToDisk(settings: StoredSettings): void {
   if (settings.groqApiKey?.trim()) {
     clean.groqApiKey = settings.groqApiKey.trim();
   }
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(clean, null, 2), 'utf-8');
+  writeJsonFileAtomic(SETTINGS_FILE, clean, true, {
+    dirMode: 0o700,
+    fileMode: 0o600,
+  });
 }
 
 function maskKey(key: string): string {

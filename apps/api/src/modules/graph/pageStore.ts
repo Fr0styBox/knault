@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { readJsonFileSafe, writeJsonFileAtomic } from '../../lib/jsonFile.js';
 import type { ExtractedPage } from '../../rag/types.js';
 
 const PAGES_DIR = path.resolve(process.cwd(), 'data', 'pages');
@@ -72,13 +73,12 @@ export class PageStore {
   }
 
   savePages(documentId: string, pages: ExtractedPage[]): void {
-    fs.mkdirSync(PAGES_DIR, { recursive: true });
     const compact = pages.map((p) => ({
       pageNumber: p.pageNumber,
       text: p.text,
       lines: p.lines,
     }));
-    fs.writeFileSync(this.filePath(documentId), JSON.stringify(compact), 'utf-8');
+    writeJsonFileAtomic(this.filePath(documentId), compact, false);
     this.cache.set(documentId, compact);
   }
 
@@ -90,14 +90,10 @@ export class PageStore {
 
     const target = this.filePath(documentId);
     if (fs.existsSync(target)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(target, 'utf-8')) as ExtractedPage[];
-        if (Array.isArray(parsed)) {
-          this.cache.set(documentId, parsed);
-          return parsed;
-        }
-      } catch {
-        // fall through to vector reconstruction
+      const parsed = readJsonFileSafe<unknown>(target, null, 'PageStore');
+      if (Array.isArray(parsed)) {
+        this.cache.set(documentId, parsed as ExtractedPage[]);
+        return parsed as ExtractedPage[];
       }
     }
 

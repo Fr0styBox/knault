@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { readJsonFileSafe, writeJsonFileAtomic } from '../../lib/jsonFile.js';
 import type { GeneratedNote } from '@knowledge-vault/shared';
 
 const NOTES_FILE = path.resolve(process.cwd(), 'data', 'created-notes.json');
@@ -15,18 +16,12 @@ export class CreatedNoteStore {
   }
 
   private load(): GeneratedNote[] {
-    try {
-      if (!fs.existsSync(NOTES_FILE)) return [];
-      const parsed = JSON.parse(fs.readFileSync(NOTES_FILE, 'utf-8'));
-      return Array.isArray(parsed) ? (parsed as GeneratedNote[]) : [];
-    } catch {
-      return [];
-    }
+    const parsed = readJsonFileSafe<unknown>(NOTES_FILE, [], 'CreatedNoteStore');
+    return Array.isArray(parsed) ? (parsed as GeneratedNote[]) : [];
   }
 
   private save(): void {
-    fs.mkdirSync(path.dirname(NOTES_FILE), { recursive: true });
-    fs.writeFileSync(NOTES_FILE, JSON.stringify(this.notes, null, 2), 'utf-8');
+    writeJsonFileAtomic(NOTES_FILE, this.notes, true);
   }
 
   listAll(): GeneratedNote[] {

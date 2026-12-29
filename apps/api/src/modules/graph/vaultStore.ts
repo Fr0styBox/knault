@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { readJsonFileSafe, writeJsonFileAtomic } from '../../lib/jsonFile.js';
 import type {
   KnowledgeEdge,
   KnowledgeGraph,
@@ -29,24 +30,23 @@ export class VaultStore {
   }
 
   private load(): PersistedVaultData {
-    try {
-      if (!fs.existsSync(DATA_FILE)) {
-        return { folders: [], graphs: {} };
-      }
-      const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-      const parsed = JSON.parse(raw) as PersistedVaultData;
-      return {
-        folders: Array.isArray(parsed.folders) ? parsed.folders : [],
-        graphs: parsed.graphs && typeof parsed.graphs === 'object' ? parsed.graphs : {},
-      };
-    } catch {
+    const parsed = readJsonFileSafe<Partial<PersistedVaultData> | null>(
+      DATA_FILE,
+      null,
+      'VaultStore',
+    );
+    if (!parsed || typeof parsed !== 'object') {
       return { folders: [], graphs: {} };
     }
+    return {
+      folders: Array.isArray(parsed.folders) ? parsed.folders : [],
+      graphs:
+        parsed.graphs && typeof parsed.graphs === 'object' ? parsed.graphs : {},
+    };
   }
 
   private save(): void {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(DATA_FILE, JSON.stringify(this.data, null, 2), 'utf-8');
+    writeJsonFileAtomic(DATA_FILE, this.data, true);
   }
 
   listFolders(): SubjectFolder[] {
