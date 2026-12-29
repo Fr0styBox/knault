@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { MdBlock } from './parseMarkdown';
 
 function renderInline(text: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(/(\*\*(?:(?!\*\*).)+\*\*|`[^`]+`)/g);
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (

@@ -63,8 +63,9 @@ export function ApiKeyTab({
           API Key
         </h3>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Use your own free Groq (`gsk_...`) or Google Gemini API key for AI
-          knowledge graphs and Markdown note generation.
+          Use your own free Groq (<code className="font-mono">gsk_...</code>) or
+          Google Gemini API key for AI knowledge graphs and Markdown note
+          generation.
         </p>
       </div>
 

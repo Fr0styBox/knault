@@ -35,7 +35,11 @@ export function UploadDropzone({ onFilesAdded }: UploadDropzoneProps) {
           e.preventDefault();
           setIsDragging(true);
         }}
-        onDragLeave={() => setIsDragging(false)}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setIsDragging(false);
+          }
+        }}
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
         className={`rounded-xl border-2 border-dashed p-7 text-center transition-colors cursor-pointer ${

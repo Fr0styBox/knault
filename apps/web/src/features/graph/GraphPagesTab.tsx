@@ -64,7 +64,11 @@ export function GraphPagesTab({
           </form>
           <button
             type="button"
-            disabled={rawPage ? browsePageNum >= rawPage.totalPages : false}
+            disabled={
+              (rawPage?.totalPages ?? totalGraphPages)
+                ? browsePageNum >= (rawPage?.totalPages ?? totalGraphPages)!
+                : false
+            }
             onClick={() => onGoToPage(browsePageNum + 1)}
             className="rounded-md border border-slate-300 dark:border-slate-700 px-2 py-1 text-xs disabled:opacity-40 cursor-pointer"
           >
