@@ -9,10 +9,10 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 | Severity | Total | Fixed | Open |
 | --- | --- | --- | --- |
 | Critical | 1 | 1 | 0 |
-| High | 17 | 12 | 5 |
+| High | 17 | 16 | 1 |
 | Medium | 25 | 9 | 16 |
 | Low | 15 | 0 | 15 |
-| **Total** | **58** | **22** | **36** |
+| **Total** | **58** | **26** | **32** |
 
 > Status key: `OPEN` = not fixed yet · `FIXED` = fixed and verified with tests.
 
@@ -42,11 +42,11 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 | `H-10` | `FIXED` | RAG | `extractJsonText` breaks when JSON contains inner code fences and removes `,}` / `,]` even inside normal text strings. | `apps/api/src/rag/geminiHierarchy.ts` | **Fixed (`a3b858b`):** Anchored outer fence regex and string-aware trailing-comma fallback + tests. |
 | `H-11` | `FIXED` | RAG | When a heading repeats under the same parent, the fallback parser skips pushing it back on the stack, so following content goes under the wrong parent. | `apps/api/src/rag/hierarchyBuilder.ts` | **Fixed (`d6855e4`):** Reused existing sibling node on stack + test. |
 | `H-12` | `FIXED` | RAG | PPTX XML regex matches self-closing `<a:p/>` and `<a:t/>` tags, pulling raw XML into slide text. | `apps/api/src/rag/extractor.ts` | **Fixed (`2f9f534`):** Rejected self-closing `<a:p/>`, `<a:t/>`, and prefix tags like `<a:tab/>` + test. |
-| `H-13` | `OPEN` | Web | When a file fails to parse on upload, UI shows a misleading `VECTOR_STORE` warning instead of the real `r.error` message. | `apps/web/src/hooks/useVaultState.ts:234-261` | Check `r.error` first before checking `!r.storedInChroma` and `aiError`. |
-| `H-14` | `OPEN` | Web | `UploadModal` resets everything the user typed whenever `folders` updates in the background. | `apps/web/src/features/documents/UploadModal.tsx:39-55` | Only reset when `isOpen` changes from `false` to `true`. |
-| `H-15` | `OPEN` | Web | `parseMarkdown` breaks on single-line triple-backtick code, tables without a blank line before them, and `---` lines after `|`. | `apps/web/src/features/notes/parseMarkdown.ts:32-44,53-68,101-109` | Tighten fence and table separator rules; stop paragraph loop before tables. |
+| `H-13` | `FIXED` | Web | When a file fails to parse on upload, UI shows a misleading `VECTOR_STORE` warning instead of the real `r.error` message. | `apps/web/src/hooks/useVaultState.ts` | **Fixed (`7872b58`):** Checked `r.error` and `aiIssues` before `!r.storedInChroma`. |
+| `H-14` | `FIXED` | Web | `UploadModal` resets everything the user typed whenever `folders` updates in the background. | `apps/web/src/features/documents/UploadModal.tsx` | **Fixed (`8cf7589`):** Reset only on `isOpen` `false -> true` transition + test. |
+| `H-15` | `FIXED` | Web | `parseMarkdown` breaks on single-line triple-backtick code, tables without a blank line before them, and `---` lines after `|`. | `apps/web/src/features/notes/parseMarkdown.ts` | **Fixed (`6710cb1`):** Handled single-line fences, strict table separators, paragraph break + tests. |
 | `H-16` | `OPEN` | Desktop | `isApiReachable()` accepts any HTTP status `< 500` (even `403`/`404`), so another app on port `5000` (e.g. macOS AirPlay) stops the embedded API from starting. | `apps/desktop/main.cjs:13-25` | Check `/api/health` for HTTP `200` and `{ status: 'ok' }`. |
-| `H-17` | `OPEN` | Web | Exported PNG nodes overlap vertically at depth ≥ 3 (`66px` vs `58px`), and `parsePdfTable` strips TitleCase cells from the last row of mixed numeric tables. | `apps/web/src/features/graph/exportGraph.ts:113-118`, `apps/web/src/features/graph/parsePdfTable.ts:109-127` | Reuse layout heights from `graphLayout.ts` and tighten trailing-text trimming. |
+| `H-17` | `FIXED` | Web | Exported PNG nodes overlap vertically at depth ≥ 3 (`66px` vs `58px`), and `parsePdfTable` strips TitleCase cells from the last row of mixed numeric tables. | `apps/web/src/features/graph/exportGraph.ts`, `parsePdfTable.ts`, `graphLayout.ts` | **Fixed (`0c3346f`):** Reused `graphLayout` sizing and preserved aligned trailing TitleCase cell + test. |
 
 ---
 
