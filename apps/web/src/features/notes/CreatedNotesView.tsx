@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { GeneratedNote } from '@knowledge-vault/shared';
 import { triggerMarkdownDownload } from '../../lib/api';
 import { formatShortDate } from '../../lib/format';
@@ -18,6 +18,10 @@ export function CreatedNotesView({
   onDeleteNote,
 }: CreatedNotesViewProps) {
   const [showRaw, setShowRaw] = useState(false);
+
+  useEffect(() => {
+    setShowRaw(false);
+  }, [selectedNoteId]);
 
   const activeNote =
     notes.find((n) => n.id === selectedNoteId) ?? null;
@@ -132,8 +136,16 @@ export function CreatedNotesView({
           {notes.map((note) => (
             <div
               key={note.id}
+              role="button"
+              tabIndex={0}
               onClick={() => onSelectNote(note.id)}
-              className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 shadow-sm dark:shadow-none hover:border-indigo-400 dark:hover:border-indigo-500/50 transition-all cursor-pointer flex flex-col"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectNote(note.id);
+                }
+              }}
+              className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 shadow-sm dark:shadow-none hover:border-indigo-400 dark:hover:border-indigo-500/50 transition-all cursor-pointer flex flex-col focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-1.5">
