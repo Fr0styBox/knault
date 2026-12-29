@@ -102,63 +102,73 @@ export async function extractPdfPages(fileBuffer: Buffer): Promise<ExtractedPage
     verbosity: 0,
   });
 
-  const pdfDocument = await loadingTask.promise;
-  const pages: ExtractedPage[] = [];
+  let pdfDocument: Awaited<typeof loadingTask.promise> | undefined;
+  try {
+    pdfDocument = await loadingTask.promise;
+    const pages: ExtractedPage[] = [];
 
-  for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber++) {
-    const page = await pdfDocument.getPage(pageNumber);
-    const content = await page.getTextContent();
+    for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber++) {
+      const page = await pdfDocument.getPage(pageNumber);
+      try {
+        const content = await page.getTextContent();
 
-    const lineBuckets = new Map<number, { items: PdfTextItem[]; maxFontSize: number }>();
+        const lineBuckets = new Map<number, { items: PdfTextItem[]; maxFontSize: number }>();
 
-    for (const rawItem of content.items) {
-      if (!('str' in rawItem) || typeof rawItem.str !== 'string') continue;
-      const text = rawItem.str.trim();
-      if (!text) continue;
+        for (const rawItem of content.items) {
+          if (!('str' in rawItem) || typeof rawItem.str !== 'string') continue;
+          const text = rawItem.str.trim();
+          if (!text) continue;
 
-      const item = rawItem as PdfTextItem;
-      const y = Math.round((item.transform?.[5] ?? 0) / 3) * 3;
-      const fontSize = Math.abs(item.height || item.transform?.[0] || 10);
+          const item = rawItem as PdfTextItem;
+          const y = Math.round((item.transform?.[5] ?? 0) / 3) * 3;
+          const fontSize = Math.abs(item.height || item.transform?.[0] || 10);
 
-      const bucket = lineBuckets.get(y) ?? { items: [], maxFontSize: 0 };
-      bucket.items.push(item);
-      if (fontSize > bucket.maxFontSize) {
-        bucket.maxFontSize = fontSize;
-      }
-      lineBuckets.set(y, bucket);
-    }
+          const bucket = lineBuckets.get(y) ?? { items: [], maxFontSize: 0 };
+          bucket.items.push(item);
+          if (fontSize > bucket.maxFontSize) {
+            bucket.maxFontSize = fontSize;
+          }
+          lineBuckets.set(y, bucket);
+        }
 
-    const sortedYs = Array.from(lineBuckets.keys()).sort((a, b) => b - a);
-    const lines: ExtractedLine[] = [];
+        const sortedYs = Array.from(lineBuckets.keys()).sort((a, b) => b - a);
+        const lines: ExtractedLine[] = [];
 
-    for (const y of sortedYs) {
-      const bucket = lineBuckets.get(y)!;
-      bucket.items.sort((a, b) => (a.transform?.[4] ?? 0) - (b.transform?.[4] ?? 0));
-      const lineText = bucket.items
-        .map((item) => item.str)
-        .join(' ')
-        .replace(/[\uE000-\uF8FF]+/g, '• ')
-        .replace(/\u00a0/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+        for (const y of sortedYs) {
+          const bucket = lineBuckets.get(y)!;
+          bucket.items.sort((a, b) => (a.transform?.[4] ?? 0) - (b.transform?.[4] ?? 0));
+          const lineText = bucket.items
+            .map((item) => item.str)
+            .join(' ')
+            .replace(/[\uE000-\uF8FF]+/g, '• ')
+            .replace(/\u00a0/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
 
-      if (lineText) {
-        lines.push({
-          text: lineText,
-          fontSize: bucket.maxFontSize,
+          if (lineText) {
+            lines.push({
+              text: lineText,
+              fontSize: bucket.maxFontSize,
+              pageNumber,
+            });
+          }
+        }
+
+        pages.push({
           pageNumber,
+          text: lines.map((line) => line.text).join('\n'),
+          lines,
         });
+      } finally {
+        page.cleanup();
       }
     }
 
-    pages.push({
-      pageNumber,
-      text: lines.map((line) => line.text).join('\n'),
-      lines,
-    });
+    return pages;
+  } finally {
+    await pdfDocument?.cleanup().catch(() => {});
+    await loadingTask.destroy().catch(() => {});
   }
-
-  return pages;
 }
 
 /**

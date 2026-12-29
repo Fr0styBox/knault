@@ -1,7 +1,8 @@
 import JSZip from 'jszip';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   extractDocumentPages,
+  extractPdfPages,
   isSupportedDocumentExtension,
 } from '../../rag/extractor.js';
 
@@ -67,5 +68,38 @@ describe('extractor', () => {
     await expect(
       extractDocumentPages(Buffer.from('binary'), 'old.ppt'),
     ).rejects.toThrow(/\.pptx|\.pdf/i);
+  });
+
+  it('cleans up pdfDocument and destroys loadingTask even when PDF extraction fails', async () => {
+    const docCleanup = vi.fn().mockResolvedValue(undefined);
+    const taskDestroy = vi.fn().mockResolvedValue(undefined);
+    const pageCleanup = vi.fn();
+
+    vi.doMock('pdfjs-dist/legacy/build/pdf.mjs', () => ({
+      getDocument: () => ({
+        promise: Promise.resolve({
+          numPages: 1,
+          getPage: async () => ({
+            getTextContent: async () => {
+              throw new Error('corrupt page stream');
+            },
+            cleanup: pageCleanup,
+          }),
+          cleanup: docCleanup,
+        }),
+        destroy: taskDestroy,
+      }),
+    }));
+
+    try {
+      await expect(extractPdfPages(Buffer.from('%PDF-1.4'))).rejects.toThrow(
+        'corrupt page stream',
+      );
+      expect(pageCleanup).toHaveBeenCalledTimes(1);
+      expect(docCleanup).toHaveBeenCalledTimes(1);
+      expect(taskDestroy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.doUnmock('pdfjs-dist/legacy/build/pdf.mjs');
+    }
   });
 });
