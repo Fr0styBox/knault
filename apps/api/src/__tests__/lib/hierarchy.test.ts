@@ -76,4 +76,45 @@ describe('hierarchyBuilder & finalizeTree fallback', () => {
     expect(directRootChildren.length).toBeLessThanOrEqual(10);
     expect(result.nodes[0].pageRange).toEqual({ start: 1, end: 14 });
   });
+
+  it('reuses duplicate sibling heading on stack instead of mis-parenting content', () => {
+    const pages = [
+      {
+        pageNumber: 1,
+        text: '',
+        lines: [
+          { text: 'UNIT 1: SQL Basics', fontSize: 18, pageNumber: 1 },
+          { text: '1. Select Query', fontSize: 12, pageNumber: 1 },
+          { text: '1.1 Syntax', fontSize: 11, pageNumber: 1 },
+          { text: 'First syntax note.', fontSize: 10, pageNumber: 1 },
+        ],
+      },
+      {
+        pageNumber: 2,
+        text: '',
+        lines: [
+          { text: '1.1 Syntax', fontSize: 11, pageNumber: 2 },
+          { text: 'Second syntax note.', fontSize: 10, pageNumber: 2 },
+          { text: '1.1.1 Optional Clauses', fontSize: 10.5, pageNumber: 2 },
+        ],
+      },
+    ];
+
+    const { nodes } = buildHeadingGraph(pages, {
+      folderId: 'f1',
+      folderName: 'SQL',
+      documentId: 'doc1',
+      documentName: 'sql.pdf',
+    });
+
+    const syntaxNodes = nodes.filter((n) => n.label === '1.1 Syntax');
+    expect(syntaxNodes).toHaveLength(1);
+    const syntaxNode = syntaxNodes[0];
+    expect(syntaxNode.summary).toContain('First syntax note.');
+    expect(syntaxNode.summary).toContain('Second syntax note.');
+
+    const optionalClauses = nodes.find((n) => n.label === '1.1.1 Optional Clauses');
+    expect(optionalClauses?.parentNodeId).toBe(syntaxNode.id);
+    expect(syntaxNode.references.map((r) => r.pageNumber)).toEqual([1, 2]);
+  });
 });

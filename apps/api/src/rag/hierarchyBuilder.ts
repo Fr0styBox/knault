@@ -263,7 +263,7 @@ export function buildHeadingGraph(
   const stack: KnowledgeNode[] = [rootNode];
   const bodyBuffers = new Map<string, string[]>();
   const refSeen = new Map<string, Set<number>>();
-  const siblingLabels = new Map<string, Set<string>>();
+  const siblingNodes = new Map<string, Map<string, KnowledgeNode>>();
 
   let headingCounter = 0;
 
@@ -295,16 +295,19 @@ export function buildHeadingGraph(
         const parent = stack[stack.length - 1];
         const normLabel = heading.label.toLowerCase().trim();
 
-        // Deduplicate identical sibling headings under the same parent
-        let existingChildren = siblingLabels.get(parent.id);
+        // Deduplicate identical sibling headings under the same parent, keeping the
+        // existing node on the stack so following body text and subheadings stay scoped to it.
+        let existingChildren = siblingNodes.get(parent.id);
         if (!existingChildren) {
-          existingChildren = new Set<string>();
-          siblingLabels.set(parent.id, existingChildren);
+          existingChildren = new Map<string, KnowledgeNode>();
+          siblingNodes.set(parent.id, existingChildren);
         }
-        if (existingChildren.has(normLabel)) {
+        const existingNode = existingChildren.get(normLabel);
+        if (existingNode) {
+          ensureRef(existingNode, page.pageNumber, heading.label);
+          stack.push(existingNode);
           continue;
         }
-        existingChildren.add(normLabel);
 
         headingCounter += 1;
         const nodeId = `${meta.documentId}_h_${headingCounter}_${sanitizeId(heading.label) || 'node'}`;
@@ -326,6 +329,8 @@ export function buildHeadingGraph(
             },
           ],
         };
+
+        existingChildren.set(normLabel, newNode);
 
         refSeen.set(nodeId, new Set<number>([page.pageNumber]));
         bodyBuffers.set(nodeId, []);
