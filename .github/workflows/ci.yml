@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   verify:
+    name: Build, Lint, Typecheck & Test
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -37,11 +38,50 @@ jobs:
       - name: Build workspaces
         run: pnpm --filter @knowledge-vault/shared build && pnpm --filter @knowledge-vault/api build && pnpm --filter @knowledge-vault/web build
 
+      - name: Lint web app
+        run: pnpm --filter @knowledge-vault/web lint
+
       - name: Type-check application code
         run: pnpm typecheck
 
       - name: Type-check test code
         run: pnpm typecheck:test
 
+      - name: Syntax-check desktop entrypoints
+        run: node --check apps/desktop/main.cjs && node --check apps/desktop/preload.cjs && node --check apps/desktop/bundle-api.mjs
+
       - name: Run all tests
         run: pnpm test
+
+      - name: Audit production dependencies (non-blocking)
+        continue-on-error: true
+        run: pnpm audit --prod --audit-level=high
+
+  docker:
+    name: Docker Build (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: api
+            file: Dockerfile.api
+          - target: web
+            file: Dockerfile.web
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build ${{ matrix.file }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          push: false
+          cache-from: type=gha,scope=docker-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=docker-${{ matrix.target }}

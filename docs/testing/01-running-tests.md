@@ -58,7 +58,7 @@ All automated tests run via **Vitest** across both workspaces (`apps/api` and `a
 ## CI Workflow
 
 `.github/workflows/ci.yml` uses `.nvmrc` (Node `24`), `permissions: contents: read`, `concurrency` cancellation, and `timeout-minutes: 15`, running on every push and pull request to `main`:
-1. `pnpm install --frozen-lockfile`
-2. Build `shared`, `api`, and `web` (skips `apps/desktop` Windows packaging)
-3. `pnpm typecheck` & `pnpm typecheck:test`
-4. `pnpm test`
+1. `verify` job: `pnpm install --frozen-lockfile`, build `shared`/`api`/`web`, `oxlint` (`web`), `pnpm typecheck`, `pnpm typecheck:test`, `node --check` on desktop entrypoints, `pnpm test`, and non-blocking `pnpm audit --prod --audit-level=high`
+2. `docker` job: parallel Buildx verification of `Dockerfile.api` and `Dockerfile.web` (`push: false`, GHA cache)
+
+`.github/workflows/release.yml` adds `concurrency`, runs a single `verify` job before the 3-OS desktop matrix (`needs: verify`), and publishes `SHA256SUMS.txt` alongside installers.
