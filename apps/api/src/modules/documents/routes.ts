@@ -66,6 +66,23 @@ export function createVaultRouter(
   createdNoteStore: CreatedNoteStore,
 ): Router {
   const router = Router();
+  const folderLocks = new Map<string, Promise<unknown>>();
+
+  const withFolderLock = async <T>(
+    folderId: string,
+    fn: () => Promise<T>,
+  ): Promise<T> => {
+    const prev = folderLocks.get(folderId) ?? Promise.resolve();
+    const next = prev.catch(() => undefined).then(fn);
+    folderLocks.set(folderId, next);
+    try {
+      return await next;
+    } finally {
+      if (folderLocks.get(folderId) === next) {
+        folderLocks.delete(folderId);
+      }
+    }
+  };
 
   router.get('/health', (_req: Request, res: Response) => {
     res.json({
@@ -152,7 +169,9 @@ export function createVaultRouter(
         return;
       }
 
+      await withFolderLock(folderId, async () => {
       const preExistingGraph = store.getGraph(folderId);
+      const baseTotalPages = preExistingGraph?.totalPages ?? 0;
       const hadExistingGraph = Boolean(
         preExistingGraph && preExistingGraph.nodes.length > 1,
       );
@@ -259,7 +278,7 @@ export function createVaultRouter(
             folderName: folder.name,
             source: ragSystem.aiEnabled ? 'gemini' : (preExistingGraph.source ?? 'heading-parser'),
             maxDepth: merged.maxDepth,
-            totalPages: (preExistingGraph.totalPages ?? 0) + batchPages.length,
+            totalPages: baseTotalPages + batchPages.length,
             rebuiltAt: new Date().toISOString(),
             nodes: merged.nodes,
             edges: merged.edges,
@@ -327,6 +346,7 @@ export function createVaultRouter(
       res.status(201).json({
         folder: store.getFolder(folderId),
         results,
+      });
       });
     },
   );

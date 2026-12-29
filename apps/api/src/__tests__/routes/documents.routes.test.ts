@@ -322,4 +322,52 @@ describe('documents routes', () => {
       fetchSpy.mockRestore();
     }
   });
+
+  it('does not double-count totalPages on incremental upload and clones getGraph()', async () => {
+    const { createVaultRouter } = await import('../../modules/documents/routes.js');
+    const { VaultStore } = await import('../../modules/graph/vaultStore.js');
+    const { PageStore } = await import('../../modules/graph/pageStore.js');
+    const { StickyNoteStore } = await import('../../modules/graph/stickyNoteStore.js');
+    const { CreatedNoteStore } = await import('../../modules/notes/noteStore.js');
+    const { RagSystem } = await import('../../rag/pipeline.js');
+
+    const vaultStore = new VaultStore();
+    const pageStore = new PageStore();
+    const { folder } = seedSampleFolder(vaultStore, pageStore);
+
+    // Mutating the object returned by getGraph() must not alter internal store state
+    const snapshot = vaultStore.getGraph(folder.id)!;
+    const originalTotalPages = snapshot.totalPages ?? 0;
+    snapshot.totalPages = 9999;
+    expect(vaultStore.getGraph(folder.id)?.totalPages).toBe(originalTotalPages);
+
+    const app = buildTestApp(
+      createVaultRouter(
+        vaultStore,
+        new RagSystem({ mode: 'local', geminiApiKey: '', groqApiKey: '' }),
+        pageStore,
+        new StickyNoteStore(),
+        new CreatedNoteStore(),
+      ),
+    );
+
+    await withTestServer(app, async (baseUrl) => {
+      const form = new FormData();
+      form.append(
+        'files',
+        new Blob(['# Second Topic\nAdded content for incremental upload.'], {
+          type: 'text/markdown',
+        }),
+        'second.md',
+      );
+      const res = await fetch(`${baseUrl}/api/folders/${folder.id}/documents`, {
+        method: 'POST',
+        body: form,
+      });
+      expect(res.status).toBe(201);
+    });
+
+    // Should be originalTotalPages + 1 (not +2 from double-counting)
+    expect(vaultStore.getGraph(folder.id)?.totalPages).toBe(originalTotalPages + 1);
+  });
 });

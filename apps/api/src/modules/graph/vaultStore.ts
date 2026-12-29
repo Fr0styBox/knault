@@ -149,7 +149,8 @@ export class VaultStore {
 
   getGraph(folderId: string): KnowledgeGraph | null {
     if (!Object.hasOwn(this.data.graphs, folderId)) return null;
-    return this.data.graphs[folderId] ?? null;
+    const graph = this.data.graphs[folderId];
+    return graph ? structuredClone(graph) : null;
   }
 
   deleteDocument(folderId: string, documentId: string): boolean {
