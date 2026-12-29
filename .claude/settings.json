@@ -1,0 +1,23 @@
+{
+  "includeCoAuthoredBy": true,
+  "permissions": {
+    "allow": [
+      "Bash(pnpm verify)",
+      "Bash(pnpm test)",
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm typecheck:test)",
+      "Bash(pnpm --filter * test*)",
+      "Bash(pnpm --filter * build)",
+      "Bash(pnpm --filter * lint)",
+      "Bash(git status)",
+      "Bash(git diff*)",
+      "Bash(git grep*)",
+      "Bash(git log*)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(apps/api/.env)",
+      "Read(apps/api/data/settings.json)"
+    ]
+  }
+}
