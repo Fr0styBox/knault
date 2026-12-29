@@ -63,7 +63,7 @@ export function useVaultState() {
   const isQuotaError = (msg?: string) =>
     Boolean(
       msg &&
-        /429|quota|rate limit|resource_exhausted|exceeded|tokens per day|\btpd\b|\brpd\b/i.test(
+        /\b429\b|quota|rate limit|resource_exhausted|quota exceeded|rate limit exceeded|tokens per day|\btpd\b|\brpd\b/i.test(
           msg,
         ),
     );
@@ -152,16 +152,18 @@ export function useVaultState() {
       );
     };
 
-    const onUp = () => {
+    const cleanup = () => {
       isResizingSidebar.current = false;
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
       window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointerup', cleanup);
+      window.removeEventListener('pointercancel', cleanup);
     };
 
     window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointerup', cleanup);
+    window.addEventListener('pointercancel', cleanup);
   };
 
   const totalFiles = useMemo(
@@ -297,6 +299,7 @@ export function useVaultState() {
   const handleOpenGraph = async (folderId: string) => {
     try {
       const graph = await fetchFolderGraph(folderId);
+      setActiveSection('notes');
       setActiveGraph(graph);
       setSelectedFolderId(folderId);
     } catch (error) {
@@ -356,7 +359,12 @@ export function useVaultState() {
         message:
           'API quota / rate limit reached! Notes generated with offline fallback. Open Settings → API Key to switch provider or update your key.',
       });
-    } else if (note.source === 'gemini' && !aiError) {
+    } else if (aiError) {
+      setStatusBanner({
+        type: 'warning',
+        message: `Notes generated with offline fallback (AI error: ${aiError}).`,
+      });
+    } else if (note.source === 'gemini') {
       setQuotaExceeded(false);
     }
     setCreatedNotes((prev) => [note, ...prev.filter((n) => n.id !== note.id)]);

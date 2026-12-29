@@ -39,11 +39,22 @@ export interface DocumentPageResponse {
 }
 
 async function parseJson<T>(res: Response): Promise<T> {
-  const data = (await res.json()) as T & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+  const raw = await res.text();
+  let data: (T & { error?: string }) | null = null;
+  if (raw) {
+    try {
+      data = JSON.parse(raw) as T & { error?: string };
+    } catch {
+      if (!res.ok) {
+        throw new Error(`Request failed (${res.status})`);
+      }
+      throw new Error(`Unexpected non-JSON response (${res.status})`);
+    }
   }
-  return data;
+  if (!res.ok) {
+    throw new Error(data?.error || `Request failed (${res.status})`);
+  }
+  return (data ?? {}) as T;
 }
 
 export async function fetchFolders(): Promise<SubjectFolder[]> {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { KnowledgeGraph, KnowledgeNode } from '@knowledge-vault/shared';
 import { searchRagChunks } from '../../lib/api';
@@ -51,29 +51,37 @@ export function useGraphSearch(
   const [searchResults, setSearchResults] = useState<RagSearchMatch[] | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
+  const requestIdRef = useRef(0);
 
   const handleSearch = async (e: FormEvent) => {
     e.preventDefault();
     const q = searchQuery.trim();
     if (!q) {
+      requestIdRef.current += 1;
       setSearchResults(null);
       setSearchError(null);
+      setIsSearching(false);
       return;
     }
 
+    const reqId = (requestIdRef.current += 1);
     setIsSearching(true);
     setSearchError(null);
     try {
       const matches = await searchRagChunks(q, graph.folderId);
+      if (reqId !== requestIdRef.current) return;
       setSearchResults(matches);
       const matchedNodeIds = collectMatchingNodeIds(graph.nodes, q, matches);
       if (matchedNodeIds.size > 0) {
         onRevealMatches(matchedNodeIds);
       }
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       setSearchError(err instanceof Error ? err.message : 'Search failed.');
     } finally {
-      setIsSearching(false);
+      if (reqId === requestIdRef.current) {
+        setIsSearching(false);
+      }
     }
   };
 

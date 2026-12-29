@@ -68,8 +68,10 @@ export function AppLayout({ vault, onLogout, children }: AppLayoutProps) {
         setSidebarCollapsed((prev) => !prev);
       } else if (!e.shiftKey && e.key === ',') {
         e.preventDefault();
+        setIsUploadOpen(false);
         setIsSettingsOpen((prev) => !prev);
       } else if (!e.shiftKey && key === 'u') {
+        if (isSettingsOpen) return;
         e.preventDefault();
         handleOpenUpload(selectedFolderId);
       }
@@ -77,7 +79,13 @@ export function AppLayout({ vault, onLogout, children }: AppLayoutProps) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleOpenUpload, selectedFolderId, setSidebarCollapsed]);
+  }, [
+    handleOpenUpload,
+    isSettingsOpen,
+    selectedFolderId,
+    setIsUploadOpen,
+    setSidebarCollapsed,
+  ]);
 
   return (
     <div className="relative h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex transition-colors">
