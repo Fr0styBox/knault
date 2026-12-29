@@ -74,6 +74,7 @@ export async function callGroqChat(
   // Up to 4 full rounds across the 3-model pool (wait only if all 3 hit 429)
   for (let round = 0; round < 4; round++) {
     minWaitMs = 15_000;
+    let sawRateLimit = false;
     for (let i = 0; i < models.length; i++) {
       const model = models[i];
       let response: Response;
@@ -106,6 +107,7 @@ export async function callGroqChat(
         lastError = `Groq API error (${response.status}, ${model}): ${errText.slice(0, 220) || response.statusText}`;
 
         if (response.status === 429) {
+          sawRateLimit = true;
           const waitMs = parseRetryDelayMs(response, errText);
           minWaitMs = Math.min(minWaitMs, waitMs);
           console.warn(
@@ -129,12 +131,20 @@ export async function callGroqChat(
         return { status: lastStatus, errorMessage: lastError };
       }
 
-      const data = (await response.json()) as {
+      let data: {
         choices?: Array<{
           finish_reason?: string | null;
           message?: { content?: string };
         }>;
       };
+      try {
+        data = (await response.json()) as typeof data;
+      } catch (err) {
+        lastStatus = 502;
+        lastError = `Invalid JSON response from Groq (${model}): ${err instanceof Error ? err.message : String(err)}`;
+        console.warn(`[Groq] ${lastError}`);
+        continue;
+      }
       const choice = data.choices?.[0];
       if (choice?.finish_reason === 'length') {
         lastStatus = 502;
@@ -151,9 +161,9 @@ export async function callGroqChat(
       return { status: 200, text, modelUsed: model };
     }
 
-    if (round < 3 && lastStatus === 429) {
+    if (round < 3 && sawRateLimit) {
       console.warn(
-        `[Groq] All 3 models hit 429 — waiting ${(minWaitMs / 1000).toFixed(1)}s before round ${round + 2}/4...`,
+        `[Groq] Hit 429 across pool (${models.length} models) — waiting ${(minWaitMs / 1000).toFixed(1)}s before round ${round + 2}/4...`,
       );
       await sleep(minWaitMs);
     } else {

@@ -139,11 +139,21 @@ async function generateMarkdownWithGemini(
       }
 
       if (response.ok) {
-        const data = (await response.json()) as {
+        let data: {
           candidates?: Array<{
             content?: { parts?: Array<{ text?: string; thought?: boolean }> };
           }>;
         };
+        try {
+          data = (await response.json()) as typeof data;
+        } catch (err) {
+          lastError = `Invalid JSON body from Gemini (${model}): ${err instanceof Error ? err.message : String(err)}`;
+          if (attempt < RETRY_DELAYS_MS.length) {
+            await sleep(RETRY_DELAYS_MS[attempt]);
+            continue;
+          }
+          break;
+        }
         const parts = data.candidates?.[0]?.content?.parts ?? [];
         const text = parts
           .filter((p) => !p.thought && typeof p.text === 'string')

@@ -287,11 +287,19 @@ async function callGeminiOnce(
     };
   }
 
-  const data = (await response.json()) as {
+  let data: {
     candidates?: Array<{
       content?: { parts?: Array<{ text?: string; thought?: boolean }> };
     }>;
   };
+  try {
+    data = (await response.json()) as typeof data;
+  } catch (err) {
+    return {
+      status: 502,
+      errorMessage: `Invalid JSON body from Gemini (${model}): ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
 
   const parts = data.candidates?.[0]?.content?.parts ?? [];
   const rawText = parts
