@@ -100,12 +100,14 @@ export class VaultStore {
 
     folder.documents.unshift(document);
 
-    const existingGraph = this.data.graphs[folderId] ?? {
-      folderId,
-      folderName: folder.name,
-      nodes: [],
-      edges: [],
-    };
+    const existingGraph = Object.hasOwn(this.data.graphs, folderId)
+      ? this.data.graphs[folderId]
+      : {
+          folderId,
+          folderName: folder.name,
+          nodes: [],
+          edges: [],
+        };
 
     const existingNodeIds = new Set(existingGraph.nodes.map((n) => n.id));
     for (const node of nodes) {
@@ -146,9 +148,8 @@ export class VaultStore {
   }
 
   getGraph(folderId: string): KnowledgeGraph | null {
-    const graph = this.data.graphs[folderId] ?? null;
-    if (!graph) return null;
-    return graph;
+    if (!Object.hasOwn(this.data.graphs, folderId)) return null;
+    return this.data.graphs[folderId] ?? null;
   }
 
   deleteDocument(folderId: string, documentId: string): boolean {
@@ -159,7 +160,9 @@ export class VaultStore {
     folder.documents = folder.documents.filter((d) => d.id !== documentId);
     if (folder.documents.length === before) return false;
 
-    const graph = this.data.graphs[folderId];
+    const graph = Object.hasOwn(this.data.graphs, folderId)
+      ? this.data.graphs[folderId]
+      : undefined;
     if (graph) {
       const removedNodeIds = new Set(
         graph.nodes.filter((n) => n.documentId === documentId).map((n) => n.id),

@@ -90,4 +90,20 @@ describe('JSON-backed stores (isolated temp workspace)', () => {
     reloaded.deleteByFolder('f1');
     expect(reloaded.listAll()).toEqual([]);
   });
+
+  it('ignores Object.prototype keys in VaultStore.getGraph and StickyNoteStore', async () => {
+    const { VaultStore } = await import('../../modules/graph/vaultStore.js');
+    const { StickyNoteStore } = await import('../../modules/graph/stickyNoteStore.js');
+
+    const vaultStore = new VaultStore();
+    const stickyStore = new StickyNoteStore();
+
+    for (const protoKey of ['toString', 'constructor', 'valueOf', '__proto__']) {
+      expect(vaultStore.getGraph(protoKey)).toBeNull();
+      expect(stickyStore.listByFolder(protoKey)).toEqual([]);
+      expect(stickyStore.update(protoKey, 'n1', { content: 'x' })).toBeNull();
+      expect(stickyStore.remove(protoKey, 'n1')).toBe(false);
+      expect(() => stickyStore.deleteByFolder(protoKey)).not.toThrow();
+    }
+  });
 });

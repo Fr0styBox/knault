@@ -44,7 +44,9 @@ export class StickyNoteStore {
   }
 
   listByFolder(folderId: string): StickyNote[] {
-    return this.notesByFolder[folderId] ?? [];
+    return Object.hasOwn(this.notesByFolder, folderId)
+      ? this.notesByFolder[folderId]
+      : [];
   }
 
   create(input: {
@@ -64,7 +66,9 @@ export class StickyNoteStore {
       updatedAt: now,
     };
 
-    const list = this.notesByFolder[input.folderId] ?? [];
+    const list = Object.hasOwn(this.notesByFolder, input.folderId)
+      ? this.notesByFolder[input.folderId]
+      : [];
     list.unshift(note);
     this.notesByFolder[input.folderId] = list;
     this.save();
@@ -76,8 +80,8 @@ export class StickyNoteStore {
     noteId: string,
     patch: { content?: string; color?: StickyNoteColor },
   ): StickyNote | null {
+    if (!Object.hasOwn(this.notesByFolder, folderId)) return null;
     const list = this.notesByFolder[folderId];
-    if (!list) return null;
 
     const note = list.find((n) => n.id === noteId);
     if (!note) return null;
@@ -94,8 +98,8 @@ export class StickyNoteStore {
   }
 
   remove(folderId: string, noteId: string): boolean {
+    if (!Object.hasOwn(this.notesByFolder, folderId)) return false;
     const list = this.notesByFolder[folderId];
-    if (!list) return false;
 
     const next = list.filter((n) => n.id !== noteId);
     if (next.length === list.length) return false;
@@ -106,7 +110,7 @@ export class StickyNoteStore {
   }
 
   deleteByFolder(folderId: string): void {
-    if (this.notesByFolder[folderId]) {
+    if (Object.hasOwn(this.notesByFolder, folderId)) {
       delete this.notesByFolder[folderId];
       this.save();
     }
