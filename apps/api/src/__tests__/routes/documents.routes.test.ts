@@ -184,4 +184,80 @@ describe('documents routes', () => {
       expect(await res.json()).toEqual({ error: 'Invalid document ID.' });
     });
   });
+
+  it('rebuilds graph across all documents in a folder without wiping older documents', async () => {
+    const { createVaultRouter } = await import('../../modules/documents/routes.js');
+    const { VaultStore } = await import('../../modules/graph/vaultStore.js');
+    const { PageStore } = await import('../../modules/graph/pageStore.js');
+    const { StickyNoteStore } = await import('../../modules/graph/stickyNoteStore.js');
+    const { CreatedNoteStore } = await import('../../modules/notes/noteStore.js');
+    const { RagSystem } = await import('../../rag/pipeline.js');
+
+    const vaultStore = new VaultStore();
+    const pageStore = new PageStore();
+    const folder = vaultStore.createFolder({ name: 'Multi Doc' });
+
+    const doc1 = {
+      id: 'doc-one',
+      folderId: folder.id,
+      name: 'one.md',
+      size: 100,
+      pageCount: 1,
+      chunkCount: 1,
+      status: 'ready' as const,
+      uploadedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const doc2 = {
+      id: 'doc-two',
+      folderId: folder.id,
+      name: 'two.md',
+      size: 100,
+      pageCount: 1,
+      chunkCount: 1,
+      status: 'ready' as const,
+      uploadedAt: '2026-01-02T00:00:00.000Z',
+    };
+    pageStore.savePages(doc1.id, [
+      {
+        pageNumber: 1,
+        text: 'Alpha Foundations',
+        lines: [{ text: 'Alpha Foundations', fontSize: 18, pageNumber: 1 }],
+      },
+    ]);
+    pageStore.savePages(doc2.id, [
+      {
+        pageNumber: 1,
+        text: 'Beta Advanced',
+        lines: [{ text: 'Beta Advanced', fontSize: 18, pageNumber: 1 }],
+      },
+    ]);
+    vaultStore.addDocumentAndGraph(folder.id, doc1, [], []);
+    vaultStore.addDocumentAndGraph(folder.id, doc2, [], []);
+
+    const app = buildTestApp(
+      createVaultRouter(
+        vaultStore,
+        new RagSystem({ mode: 'local', geminiApiKey: '', groqApiKey: '' }),
+        pageStore,
+        new StickyNoteStore(),
+        new CreatedNoteStore(),
+      ),
+    );
+
+    await withTestServer(app, async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/api/folders/${folder.id}/rebuild-graph`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'full' }),
+      });
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as {
+        graph: { totalPages: number; nodes: Array<{ label: string; documentId?: string }> };
+      };
+      expect(data.graph.totalPages).toBe(2);
+      const labels = data.graph.nodes.map((n) => n.label);
+      expect(labels).toContain('Alpha Foundations');
+      expect(labels).toContain('Beta Advanced');
+    });
+  });
 });

@@ -439,23 +439,69 @@ export function createVaultRouter(
       const body = (req.body ?? {}) as Record<string, unknown>;
       const mode = body.mode === 'full' ? 'full' : 'consolidate';
       const existingGraph = store.getGraph(folderId);
-      const firstDoc = folder.documents[0];
-      if (!firstDoc) {
+      if (folder.documents.length === 0) {
         res.status(400).json({ error: 'Folder has no uploaded PDFs to rebuild.' });
         return;
       }
 
-      const pages = pageStore.getPages(firstDoc.id);
-      if (pages.length === 0) {
+      // Load pages for every document in the folder so rebuild never wipes older docs.
+      const docEntries = folder.documents
+        .map((doc) => ({
+          doc,
+          pages: pageStore
+            .getPages(doc.id)
+            .map((p) => ({ ...p, documentId: doc.id })),
+        }))
+        .filter((entry) => entry.pages.length > 0);
+
+      if (docEntries.length === 0) {
         res.status(400).json({ error: 'No extracted pages available for rebuild.' });
         return;
       }
 
+      const allPages = docEntries.flatMap((entry) => entry.pages);
+      const primaryDoc = docEntries[docEntries.length - 1].doc;
       const meta = {
         folderId: folder.id,
         folderName: folder.name,
-        documentId: firstDoc.id,
-        documentName: firstDoc.name,
+        documentId: primaryDoc.id,
+        documentName: primaryDoc.name,
+      };
+
+      const buildMergedHeadingFallback = () => {
+        const mergedNodes: KnowledgeNode[] = [];
+        const mergedEdges: KnowledgeGraph['edges'] = [];
+        let sharedRootId: string | null = null;
+
+        for (const entry of docEntries) {
+          const built = buildHeadingGraph(entry.pages, {
+            folderId: folder.id,
+            folderName: folder.name,
+            documentId: entry.doc.id,
+            documentName: entry.doc.name,
+          });
+          const docRoot = built.nodes.find((n) => n.level === 0);
+          if (!sharedRootId && docRoot) {
+            sharedRootId = docRoot.id;
+            mergedNodes.push(docRoot);
+          }
+          for (const node of built.nodes) {
+            if (node.level === 0) continue;
+            const reparented =
+              sharedRootId && docRoot && node.parentNodeId === docRoot.id
+                ? { ...node, parentNodeId: sharedRootId }
+                : node;
+            mergedNodes.push(reparented);
+          }
+          for (const edge of built.edges) {
+            const source =
+              sharedRootId && docRoot && edge.source === docRoot.id
+                ? sharedRootId
+                : edge.source;
+            mergedEdges.push({ ...edge, source });
+          }
+        }
+        return { nodes: mergedNodes, edges: mergedEdges };
       };
 
       let rebuiltNodes = existingGraph?.nodes ?? [];
@@ -472,7 +518,7 @@ export function createVaultRouter(
           ) {
             const out = await consolidateExistingOutline(
               existingGraph.nodes,
-              pages,
+              allPages,
               meta,
               {
                 apiKey: ragSystem.activeApiKey,
@@ -482,24 +528,66 @@ export function createVaultRouter(
             );
             rebuiltNodes = out.nodes;
             rebuiltEdges = out.edges;
-          } else {
-            const out = await buildGeminiHierarchy(pages, meta, {
+          } else if (docEntries.length === 1) {
+            const out = await buildGeminiHierarchy(allPages, meta, {
               apiKey: ragSystem.activeApiKey,
               model: ragSystem.activeModel,
               provider: ragSystem.activeProvider,
             });
             rebuiltNodes = out.nodes;
             rebuiltEdges = out.edges;
+          } else {
+            const mergedNodes: KnowledgeNode[] = [];
+            const mergedEdges: KnowledgeGraph['edges'] = [];
+            let sharedRootId: string | null = null;
+            for (const entry of docEntries) {
+              const out = await buildGeminiHierarchy(
+                entry.pages,
+                {
+                  folderId: folder.id,
+                  folderName: folder.name,
+                  documentId: entry.doc.id,
+                  documentName: entry.doc.name,
+                },
+                {
+                  apiKey: ragSystem.activeApiKey,
+                  model: ragSystem.activeModel,
+                  provider: ragSystem.activeProvider,
+                },
+              );
+              const docRoot = out.nodes.find((n) => n.level === 0);
+              if (!sharedRootId && docRoot) {
+                sharedRootId = docRoot.id;
+                mergedNodes.push(docRoot);
+              }
+              for (const node of out.nodes) {
+                if (node.level === 0) continue;
+                mergedNodes.push(
+                  sharedRootId && docRoot && node.parentNodeId === docRoot.id
+                    ? { ...node, parentNodeId: sharedRootId }
+                    : node,
+                );
+              }
+              for (const edge of out.edges) {
+                const sourceId =
+                  sharedRootId && docRoot && edge.source === docRoot.id
+                    ? sharedRootId
+                    : edge.source;
+                mergedEdges.push({ ...edge, source: sourceId });
+              }
+            }
+            rebuiltNodes = mergedNodes;
+            rebuiltEdges = mergedEdges;
           }
           source = 'gemini';
         } catch (err) {
           aiError = err instanceof Error ? err.message : 'Gemini rebuild failed.';
-          const fallback = buildHeadingGraph(pages, meta);
+          const fallback = buildMergedHeadingFallback();
           rebuiltNodes = fallback.nodes;
           rebuiltEdges = fallback.edges;
         }
       } else {
-        const fallback = buildHeadingGraph(pages, meta);
+        const fallback = buildMergedHeadingFallback();
         rebuiltNodes = fallback.nodes;
         rebuiltEdges = fallback.edges;
       }
@@ -513,7 +601,7 @@ export function createVaultRouter(
         folderName: folder.name,
         source,
         maxDepth: finalized.maxDepth,
-        totalPages: pages.length,
+        totalPages: allPages.length,
         rebuiltAt: new Date().toISOString(),
         nodes: finalized.nodes,
         edges: finalized.edges,
