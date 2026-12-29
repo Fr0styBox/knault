@@ -34,7 +34,7 @@ All automated tests run via **Vitest** across both workspaces (`apps/api` and `a
 | `src/__tests__/lib/noteGenerator.test.ts` | 2 | Filename slugify and offline structured Markdown note generation |
 | `src/__tests__/services/stores.test.ts` | 5 | Temp-workspace persistence, prototype-key safety, cascade `deleteDocument` |
 | `src/__tests__/services/vectorStore.test.ts` | 2 | Local vector upsert, folder-scoped search, persistence, delete, corrupt backup & atomic save |
-| `src/__tests__/routes/documents.routes.test.ts` | 2 | Folder delete cleanup, input validation, and pre-upload folder existence check |
+| `src/__tests__/routes/documents.routes.test.ts` | 6 | Folder delete cleanup, validation, path traversal, multi-doc rebuild, AI-fail 502 guard, `totalPages` & clone safety |
 | `src/__tests__/routes/settings.routes.test.ts` | 1 | `GET`/`POST /api/settings/api-key` masking, save, select, remove |
 | `src/__tests__/routes/notes.routes.test.ts` | 3 | `404` checks, input validation, and offline `direct` note generation |
 | `src/__tests__/integration/notesFlow.test.ts` | 1 | End-to-end create, list, download, delete, and post-delete `404` flow |

@@ -9,10 +9,10 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 | Severity | Total | Fixed | Open |
 | --- | --- | --- | --- |
 | Critical | 1 | 1 | 0 |
-| High | 17 | 8 | 9 |
-| Medium | 25 | 8 | 17 |
+| High | 17 | 12 | 5 |
+| Medium | 25 | 9 | 16 |
 | Low | 15 | 0 | 15 |
-| **Total** | **58** | **17** | **41** |
+| **Total** | **58** | **22** | **36** |
 
 > Status key: `OPEN` = not fixed yet · `FIXED` = fixed and verified with tests.
 
@@ -31,12 +31,12 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 | ID | Status | Area | Problem (Simple English) | File | Fix |
 | --- | --- | --- | --- | --- | --- |
 | `H-01` | `FIXED` | Security | `documentId` is used directly in a file path. `..%2F` can read `.json` files outside `data/pages/`. | `apps/api/src/modules/graph/pageStore.ts`, `apps/api/src/modules/documents/routes.ts` | **Fixed (`ab69d5f`):** Added `isValidDocumentId` + containment check + test. |
-| `H-02` | `OPEN` | API | `rebuild-graph` only reads `documents[0]` (the newest file), so rebuilding deletes graph nodes for all older files in the folder. | `apps/api/src/modules/documents/routes.ts:389-396,468` | Rebuild across all `folder.documents`. |
-| `H-03` | `OPEN` | API | If AI fails during `rebuild-graph` (429/timeout/503), it overwrites a good AI graph with a basic heading graph. | `apps/api/src/modules/documents/routes.ts:446-468` | Keep existing graph on AI error and return an error/warning instead. |
+| `H-02` | `FIXED` | API | `rebuild-graph` only reads `documents[0]` (the newest file), so rebuilding deletes graph nodes for all older files in the folder. | `apps/api/src/modules/documents/routes.ts` | **Fixed (`36ce58c`):** Rebuilt across all `folder.documents` with merged fallback + test. |
+| `H-03` | `FIXED` | API | If AI fails during `rebuild-graph` (429/timeout/503), it overwrites a good AI graph with a basic heading graph. | `apps/api/src/modules/documents/routes.ts` | **Fixed (`186fffa`):** Preserved existing populated graph and returned `502` on AI error + test. |
 | `H-04` | `FIXED` | Security | `POST /settings/api-key` turns unknown actions into `save` and missing `apiKey` into `""`, silently wiping saved API keys. | `apps/api/src/modules/settings/routes.ts` | **Fixed (`e350f80`):** Validated `provider`, `action`, and non-empty `apiKey` + test. |
 | `H-05` | `FIXED` | Security | CORS allows `origin: 'null'`, API has no auth, and server binds to all interfaces (`0.0.0.0`). | `apps/api/src/config/env.ts`, `apps/api/src/index.ts`, `apps/desktop/main.cjs`, `Dockerfile.api` | **Fixed (`d174905`):** Defaults `HOST=127.0.0.1` (`0.0.0.0` in Docker) and gates `Origin: null` behind `ALLOW_NULL_ORIGIN=true` (set in Electron). Local-first mode intentionally has no auth yet. |
-| `H-06` | `OPEN` | Data | 5 JSON stores overwrite files directly and turn corrupt JSON into empty data silently (`localVectorStore.ts` fixed). | `vaultStore.ts`, `stickyNoteStore.ts`, `pageStore.ts`, `noteStore.ts`, `settings/routes.ts` | **Partial (`localVectorStore.ts` fixed):** Remaining 5 stores still need temp-file + rename and corrupt backup. |
-| `H-07` | `OPEN` | API | `totalPages` is counted twice on incremental upload, and two simultaneous uploads can overwrite each other's graph changes. | `apps/api/src/modules/documents/routes.ts:117,156,221`, `vaultStore.ts:145-149` | Don't mutate live graph objects; snapshot base `totalPages` and serialize per-folder writes. |
+| `H-06` | `FIXED` | Data | All 5 JSON stores + local vector store overwrite files directly and turn corrupt JSON into empty data silently. | `apps/api/src/lib/jsonFile.ts`, all 6 stores | **Fixed (`db78fec`, `dc8a26b`):** Shared atomic temp-file + `renameSync` writes and corrupt backups. |
+| `H-07` | `FIXED` | API | `totalPages` is counted twice on incremental upload, and two simultaneous uploads can overwrite each other's graph changes. | `apps/api/src/modules/documents/routes.ts`, `apps/api/src/modules/graph/vaultStore.ts` | **Fixed (`8355c0e`):** Cloned `getGraph()`, captured `baseTotalPages`, and added per-folder async mutex + test. |
 | `H-08` | `FIXED` | RAG | Multi-document graph merge/consolidation maps pages only by `pageNumber`, so later files overwrite page 1, 2, etc. from earlier files. | `apps/api/src/rag/geminiHierarchy.ts`, `apps/api/src/modules/documents/routes.ts` | **Fixed (`7e5e4bc`):** Scoped page lookup by `documentId:pageNumber` + test. |
 | `H-09` | `FIXED` | RAG | Groq client caps `max_tokens` at `4096` even when callers ask for `8192` or `12288`, and ignores `finish_reason === 'length'`. | `apps/api/src/rag/groqClient.ts` | **Fixed (`75fef3a`):** Forwarded caller `maxTokens` and rejected truncated responses + tests. |
 | `H-10` | `FIXED` | RAG | `extractJsonText` breaks when JSON contains inner code fences and removes `,}` / `,]` even inside normal text strings. | `apps/api/src/rag/geminiHierarchy.ts` | **Fixed (`a3b858b`):** Anchored outer fence regex and string-aware trailing-comma fallback + tests. |
@@ -64,7 +64,7 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 | `M-08` | `OPEN` | API | `buildNodeContentResponse` slices siblings across different documents and computes bad `effectiveRange` for multi-doc nodes. | `apps/api/src/modules/graph/contentService.ts:114-201` | Filter siblings strictly by matching `documentId`. |
 | `M-09` | `OPEN` | API | `PageStore.cache` grows forever with no limit, and every missing `documentId` scans `vectors.json` synchronously. | `apps/api/src/modules/graph/pageStore.ts:56,107` | Add cache eviction and skip vector scans for unknown IDs. |
 | `M-10` | `OPEN` | API | Saving any API key clears quota state for both providers, and `rebuild-graph` never records quota errors. | `apps/api/src/modules/settings/routes.ts:191-192`, `apps/api/src/modules/documents/routes.ts:446-450` | Only reset quota for the changed provider and record errors from `rebuild-graph`. |
-| `M-11` | `OPEN` | Security | `settings.json` saves plaintext API keys with default file permissions (`0644`). | `apps/api/src/modules/settings/routes.ts:50` | Use mode `0o700` for `data/` and `0o600` for `settings.json`. |
+| `M-11` | `FIXED` | Security | `settings.json` saves plaintext API keys with default file permissions (`0644`). | `apps/api/src/modules/settings/routes.ts` | **Fixed (`dc8a26b`):** Saved via `writeJsonFileAtomic` with `dirMode: 0o700`, `fileMode: 0o600`. |
 | `M-12` | `FIXED` | RAG | `chromaStore` passes `embeddingFunction: undefined` instead of `null`, so ChromaDB v3 still invokes its default embedding function. | `apps/api/src/rag/chromaStore.ts:33` | **Fixed (`aee9dee`):** Passed `embeddingFunction: null` to disable v3 default EF. |
 | `M-13` | `FIXED` | RAG | `extractPdfPages` never calls `pdfDocument.destroy()` or `loadingTask.destroy()`, leaking memory on every PDF upload. | `apps/api/src/rag/extractor.ts:93-159` | **Fixed (`0b29a34`):** Destroyed pdfjs pages, document, and `loadingTask` in `finally` + tests. |
 | `M-14` | `OPEN` | RAG | Non-429 error on the last Groq model stops 429 retries early; `response.json()` is unguarded across 3 AI clients. | `groqClient.ts:132,144`, `geminiHierarchy.ts:243`, `noteGenerator.ts:142` | Track `sawRateLimit` boolean and wrap `response.json()` in `try/catch`. |
