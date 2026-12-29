@@ -58,6 +58,7 @@ async function startEmbeddedApiIfNeeded() {
       ...process.env,
       ELECTRON_RUN_AS_NODE: '1',
       PORT: String(API_PORT),
+      ALLOW_NULL_ORIGIN: 'true',
     },
     stdio: 'inherit',
   });

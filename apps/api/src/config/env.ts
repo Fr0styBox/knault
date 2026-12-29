@@ -26,6 +26,7 @@ const aiProvider = (
 ) as 'gemini' | 'groq';
 
 export const env = {
+  host: process.env.HOST?.trim() || '127.0.0.1',
   port: Number(process.env.PORT || 5000),
   vectorStore: (process.env.VECTOR_STORE === 'chroma' ? 'chroma' : 'local') as
     | 'local'
@@ -33,6 +34,7 @@ export const env = {
   chromaUrl: process.env.CHROMA_URL || 'http://localhost:8000',
   chromaCollection: process.env.CHROMA_COLLECTION || 'knowledge_vault_chunks',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  allowNullOrigin: process.env.ALLOW_NULL_ORIGIN === 'true',
   geminiApiKey,
   geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
   groqApiKey,

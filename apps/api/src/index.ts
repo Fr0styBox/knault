@@ -19,8 +19,13 @@ const app = express();
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow Electron file:// requests (no Origin or "null") and configured web origin
-      if (!origin || origin === 'null' || origin === env.corsOrigin) {
+      // Allow same-origin/CLI requests (no Origin), configured web origin, and
+      // "null" origin only when explicitly opted in (e.g. Electron file:// renderer).
+      if (
+        !origin ||
+        origin === env.corsOrigin ||
+        (origin === 'null' && env.allowNullOrigin)
+      ) {
         callback(null, true);
         return;
       }
@@ -59,13 +64,13 @@ app.use(
 // Centralized error handler
 app.use(errorHandler);
 
-app.listen(env.port, () => {
+app.listen(env.port, env.host, () => {
   const aiLabel = !ragSystem.aiEnabled
     ? 'Heading Parser (set GROQ_API_KEY or GEMINI_API_KEY for AI graph)'
     : ragSystem.activeProvider === 'groq'
       ? `Groq (${ragSystem.groqModel})`
       : `Gemini (${ragSystem.geminiModel})`;
   console.log(
-    `Knowledge Vault API running at http://localhost:${env.port} (Vector Store: ${ragSystem.vectorStore.name}, Graph: ${aiLabel})`,
+    `Knowledge Vault API running at http://${env.host}:${env.port} (Vector Store: ${ragSystem.vectorStore.name}, Graph: ${aiLabel})`,
   );
 });
