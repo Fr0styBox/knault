@@ -16,6 +16,25 @@ function splitTableRow(line: string): string[] {
     .map((cell) => cell.trim());
 }
 
+const TABLE_SEPARATOR_CELL_RE = /^:?-{1,}:?$/;
+
+function isTableSeparatorLine(line: string, headerCols: number): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes('|') || !trimmed.includes('-')) return false;
+  const cells = splitTableRow(trimmed);
+  if (cells.length < 2 || cells.length !== headerCols) return false;
+  return cells.every((cell) => TABLE_SEPARATOR_CELL_RE.test(cell));
+}
+
+function isTableStartAt(lines: string[], idx: number): boolean {
+  if (idx + 1 >= lines.length) return false;
+  const header = lines[idx].trim();
+  if (!header.includes('|')) return false;
+  const headerCols = splitTableRow(header).length;
+  if (headerCols < 2) return false;
+  return isTableSeparatorLine(lines[idx + 1], headerCols);
+}
+
 export function parseMarkdown(markdown: string): MdBlock[] {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
   const blocks: MdBlock[] = [];
@@ -30,7 +49,18 @@ export function parseMarkdown(markdown: string): MdBlock[] {
       continue;
     }
 
-    const fence = trimmed.match(/^```(\w*)/);
+    const singleLineFence = trimmed.match(/^```(\w*)\s+(.+?)\s*```$/);
+    if (singleLineFence) {
+      blocks.push({
+        kind: 'code',
+        lang: singleLineFence[1] || '',
+        lines: [singleLineFence[2]],
+      });
+      i += 1;
+      continue;
+    }
+
+    const fence = trimmed.match(/^```(\w*)$/);
     if (fence) {
       const lang = fence[1] || '';
       const codeLines: string[] = [];
@@ -51,16 +81,15 @@ export function parseMarkdown(markdown: string): MdBlock[] {
       continue;
     }
 
-    if (
-      trimmed.includes('|') &&
-      i + 1 < lines.length &&
-      /^\|?[\s:\-|]+\|?$/.test(lines[i + 1].trim()) &&
-      lines[i + 1].includes('-')
-    ) {
+    if (isTableStartAt(lines, i)) {
       const headers = splitTableRow(trimmed);
       i += 2;
       const rows: string[][] = [];
-      while (i < lines.length && lines[i].trim().includes('|')) {
+      while (
+        i < lines.length &&
+        lines[i].trim().includes('|') &&
+        !/^(#{1,6}\s+|```|>)/.test(lines[i].trim())
+      ) {
         rows.push(splitTableRow(lines[i]));
         i += 1;
       }
@@ -102,7 +131,8 @@ export function parseMarkdown(markdown: string): MdBlock[] {
     while (
       i < lines.length &&
       lines[i].trim() &&
-      !/^(#{1,6}\s+|```|>|[-*•]\s+|\d+[.)]\s+)/.test(lines[i].trim())
+      !/^(#{1,6}\s+|```|>|[-*•]\s+|\d+[.)]\s+)/.test(lines[i].trim()) &&
+      !isTableStartAt(lines, i)
     ) {
       pLines.push(lines[i].trim());
       i += 1;
