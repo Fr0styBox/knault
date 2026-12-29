@@ -4,11 +4,28 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 
-const API_PORT = Number(process.env.PORT || 5000);
+const parsedPort = Number(process.env.PORT || 5000);
+const API_PORT =
+  Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort <= 65535
+    ? parsedPort
+    : 5000;
 const isWin = process.platform === 'win32';
 const isMac = process.platform === 'darwin';
 let apiProcess = null;
+let startingApiPromise = null;
+let isQuitting = false;
 let mainWindow = null;
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+}
 
 function isApiReachable() {
   return new Promise((resolve) => {
@@ -50,40 +67,50 @@ async function waitForApi(timeoutMs = 15000) {
 }
 
 async function startEmbeddedApiIfNeeded() {
-  if (apiProcess || (await isApiReachable())) {
-    return;
-  }
+  if (isQuitting || apiProcess) return;
+  if (startingApiPromise) return startingApiPromise;
 
-  const isPackaged = app.isPackaged;
-  const apiEntry = isPackaged
-    ? path.join(process.resourcesPath, 'api', 'server.cjs')
-    : path.resolve(__dirname, '..', 'api', 'dist', 'index.js');
-  const apiCwd = isPackaged
-    ? path.join(app.getPath('userData'), 'knault-data')
-    : path.resolve(__dirname, '..', 'api');
+  startingApiPromise = (async () => {
+    if (isQuitting || (await isApiReachable()) || isQuitting || apiProcess) {
+      return;
+    }
 
-  if (!fs.existsSync(apiEntry)) {
-    console.warn(`[knault desktop] API build not found at ${apiEntry}. Run "pnpm build" first.`);
-    return;
-  }
-  fs.mkdirSync(apiCwd, { recursive: true });
+    const isPackaged = app.isPackaged;
+    const apiEntry = isPackaged
+      ? path.join(process.resourcesPath, 'api', 'server.cjs')
+      : path.resolve(__dirname, '..', 'api', 'dist', 'index.js');
+    const apiCwd = isPackaged
+      ? path.join(app.getPath('userData'), 'knault-data')
+      : path.resolve(__dirname, '..', 'api');
 
-  apiProcess = spawn(process.execPath, [apiEntry], {
-    cwd: apiCwd,
-    env: {
-      ...process.env,
-      ELECTRON_RUN_AS_NODE: '1',
-      PORT: String(API_PORT),
-      ALLOW_NULL_ORIGIN: 'true',
-    },
-    stdio: 'inherit',
+    if (!fs.existsSync(apiEntry)) {
+      console.warn(`[knault desktop] API build not found at ${apiEntry}. Run "pnpm build" first.`);
+      return;
+    }
+    fs.mkdirSync(apiCwd, { recursive: true });
+    if (isQuitting) return;
+
+    apiProcess = spawn(process.execPath, [apiEntry], {
+      cwd: apiCwd,
+      env: {
+        ...process.env,
+        ELECTRON_RUN_AS_NODE: '1',
+        PORT: String(API_PORT),
+        ALLOW_NULL_ORIGIN: 'true',
+      },
+      stdio: 'inherit',
+    });
+
+    apiProcess.on('exit', () => {
+      apiProcess = null;
+    });
+
+    await waitForApi();
+  })().finally(() => {
+    startingApiPromise = null;
   });
 
-  apiProcess.on('exit', () => {
-    apiProcess = null;
-  });
-
-  await waitForApi();
+  return startingApiPromise;
 }
 
 function stopEmbeddedApi() {
@@ -156,6 +183,7 @@ ipcMain.on('theme:changed', (_event, theme) => {
 });
 
 app.whenReady().then(() => {
+  if (!hasSingleInstanceLock) return;
   // Open the window immediately while the embedded API boots in parallel
   createWindow();
   startEmbeddedApiIfNeeded().catch((err) => {
@@ -173,6 +201,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  isQuitting = true;
   stopEmbeddedApi();
 });
 

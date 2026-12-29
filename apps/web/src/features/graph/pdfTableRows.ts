@@ -57,7 +57,11 @@ export function buildRowsFromSequentialIds(tokens: string[], colCount: number): 
     const minIdx = prev + Math.max(2, colCount - 2);
     const maxIdx = Math.min(tokens.length - 1, prev + colCount + 2);
     let found = -1;
-    for (let idx = minIdx; idx <= maxIdx; idx += 1) {
+    // Prefer exact column-width anchor first so small integer cells inside a row do not split it early.
+    const candidateOffsets = [0, -1, 1, -2, 2];
+    for (const offset of candidateOffsets) {
+      const idx = prev + colCount + offset;
+      if (idx < minIdx || idx > maxIdx) continue;
       if (tokens[idx] === String(expectedId)) {
         found = idx;
         break;

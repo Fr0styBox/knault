@@ -35,6 +35,12 @@ export function partitionIncomingFiles(incoming: FileList | File[]): {
 
 export function mergeUniqueFiles(existing: File[], incoming: File[]): File[] {
   const existingKeys = new Set(existing.map((f) => `${f.name}-${f.size}`));
-  const uniqueNew = incoming.filter((f) => !existingKeys.has(`${f.name}-${f.size}`));
+  const uniqueNew: File[] = [];
+  for (const file of incoming) {
+    const key = `${file.name}-${file.size}`;
+    if (existingKeys.has(key)) continue;
+    existingKeys.add(key);
+    uniqueNew.push(file);
+  }
   return [...existing, ...uniqueNew];
 }

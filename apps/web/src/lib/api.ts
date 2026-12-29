@@ -8,7 +8,14 @@ import type {
   SubjectFolder,
 } from '@knowledge-vault/shared';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const desktopApiBase =
+  typeof window !== 'undefined'
+    ? (window as Window & { knaultDesktop?: { apiBaseUrl?: string } })
+        .knaultDesktop?.apiBaseUrl
+    : undefined;
+
+const API_BASE =
+  desktopApiBase || import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export interface RagSearchMatch {
   id: string;
