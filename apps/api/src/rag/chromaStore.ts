@@ -40,19 +40,23 @@ export class ChromaStore implements VectorStore {
 
     const collection = await this.getCollection();
 
-    await collection.upsert({
-      ids: chunks.map((chunk) => chunk.id),
-      embeddings: chunks.map((chunk) => chunk.embedding),
-      documents: chunks.map((chunk) => chunk.text),
-      metadatas: chunks.map((chunk) => ({
-        folderId: chunk.folderId,
-        documentId: chunk.documentId,
-        documentName: chunk.documentName,
-        pageNumber: chunk.pageNumber,
-        chunkIndex: chunk.chunkIndex,
-        heading: chunk.heading ?? '',
-      })),
-    });
+    const BATCH_SIZE = 100;
+    for (let i = 0; i < chunks.length; i += BATCH_SIZE) {
+      const batch = chunks.slice(i, i + BATCH_SIZE);
+      await collection.upsert({
+        ids: batch.map((chunk) => chunk.id),
+        embeddings: batch.map((chunk) => chunk.embedding),
+        documents: batch.map((chunk) => chunk.text),
+        metadatas: batch.map((chunk) => ({
+          folderId: chunk.folderId,
+          documentId: chunk.documentId,
+          documentName: chunk.documentName,
+          pageNumber: chunk.pageNumber,
+          chunkIndex: chunk.chunkIndex,
+          heading: chunk.heading ?? '',
+        })),
+      });
+    }
   }
 
   async search(

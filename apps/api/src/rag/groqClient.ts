@@ -30,29 +30,37 @@ function parseRetryDelayMs(response: Response, errText: string): number {
     if (Number.isFinite(sec) && sec > 0) {
       return Math.min(60_000, Math.ceil(sec * 1000) + 1000);
     }
+    const dateMs = Date.parse(retryAfter);
+    if (Number.isFinite(dateMs)) {
+      const diff = dateMs - Date.now();
+      if (diff > 0) return Math.min(60_000, diff + 1000);
+    }
   }
-  const match = errText.match(/try again in\s+([\d.]+)\s*(ms|s)/i);
-  if (match) {
-    const val = Number(match[1]);
-    if (Number.isFinite(val) && val > 0) {
-      const ms = match[2].toLowerCase() === 's' ? val * 1000 : val;
-      return Math.min(60_000, Math.ceil(ms) + 1000);
+  const minSecMatch = errText.match(/try again in\s+(?:(\d+)m)?\s*([\d.]+)\s*(ms|s)/i);
+  if (minSecMatch) {
+    const mins = minSecMatch[1] ? Number(minSecMatch[1]) : 0;
+    const val = Number(minSecMatch[2]);
+    if (Number.isFinite(mins) && Number.isFinite(val)) {
+      const unitMs = minSecMatch[3].toLowerCase() === 's' ? val * 1000 : val;
+      const totalMs = mins * 60_000 + unitMs;
+      if (totalMs > 0) return Math.min(60_000, Math.ceil(totalMs) + 1000);
     }
   }
   return 10_000;
 }
 
 function buildRotatedModels(preferredModel?: string): string[] {
-  const pool =
-    preferredModel && GROQ_POOL_MODELS.includes(preferredModel)
-      ? [...GROQ_POOL_MODELS]
-      : preferredModel
-        ? [preferredModel, ...GROQ_POOL_MODELS]
-        : [...GROQ_POOL_MODELS];
-
-  const start = nextModelIndex % pool.length;
-  nextModelIndex = (nextModelIndex + 1) % pool.length;
-  return [...pool.slice(start), ...pool.slice(0, start)];
+  const start = nextModelIndex % GROQ_POOL_MODELS.length;
+  nextModelIndex = (nextModelIndex + 1) % GROQ_POOL_MODELS.length;
+  const rotatedPool = [
+    ...GROQ_POOL_MODELS.slice(start),
+    ...GROQ_POOL_MODELS.slice(0, start),
+  ];
+  // Keep an explicit custom preferred model first; rotate only the fallback pool.
+  if (preferredModel && !GROQ_POOL_MODELS.includes(preferredModel)) {
+    return [preferredModel, ...rotatedPool];
+  }
+  return rotatedPool;
 }
 
 export async function callGroqChat(

@@ -28,8 +28,11 @@ export function chunkPages(
   meta: { folderId: string; documentId: string; documentName: string },
   options: ChunkerOptions = {},
 ): TextChunk[] {
-  const chunkSize = options.chunkSize ?? DEFAULT_CHUNK_SIZE;
-  const chunkOverlap = Math.min(options.chunkOverlap ?? DEFAULT_CHUNK_OVERLAP, chunkSize - 50);
+  const chunkSize = Math.max(1, options.chunkSize ?? DEFAULT_CHUNK_SIZE);
+  const chunkOverlap = Math.max(
+    0,
+    Math.min(options.chunkOverlap ?? DEFAULT_CHUNK_OVERLAP, chunkSize - 1),
+  );
 
   const chunks: TextChunk[] = [];
   let globalIndex = 0;
