@@ -30,7 +30,8 @@ export class ChromaStore implements VectorStore {
     return this.client.getOrCreateCollection({
       name: this.collectionName,
       metadata: { 'hnsw:space': 'cosine' },
-      embeddingFunction: undefined,
+      // Pass null explicitly so ChromaDB v3 does not initialize its default embedding function
+      embeddingFunction: null,
     });
   }
 
