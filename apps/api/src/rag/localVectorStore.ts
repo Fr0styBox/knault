@@ -50,19 +50,37 @@ export class LocalVectorStore implements VectorStore {
   }
 
   private load(): StoredVectorRecord[] {
+    if (!fs.existsSync(this.filePath)) return [];
     try {
-      if (!fs.existsSync(this.filePath)) return [];
       const raw = fs.readFileSync(this.filePath, 'utf-8');
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? (parsed as StoredVectorRecord[]) : [];
-    } catch {
+    } catch (err) {
+      const backupPath = `${this.filePath}.corrupt-${Date.now()}`;
+      try {
+        fs.copyFileSync(this.filePath, backupPath);
+        console.warn(
+          `[LocalVectorStore] Corrupt vectors file backed up to ${backupPath}:`,
+          err,
+        );
+      } catch (backupErr) {
+        console.error(
+          `[LocalVectorStore] Failed to parse or back up ${this.filePath}:`,
+          err,
+          backupErr,
+        );
+      }
       return [];
     }
   }
 
   private save(): void {
-    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-    fs.writeFileSync(this.filePath, JSON.stringify(this.records), 'utf-8');
+    const dir = path.dirname(this.filePath);
+    fs.mkdirSync(dir, { recursive: true });
+    // Write to a sibling temp file then rename so a crash mid-write never truncates vectors.json.
+    const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(this.records), 'utf-8');
+    fs.renameSync(tmpPath, this.filePath);
   }
 
   async upsertChunks(chunks: EmbeddedChunk[]): Promise<void> {

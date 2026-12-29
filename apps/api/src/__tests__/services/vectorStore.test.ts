@@ -78,4 +78,35 @@ describe('LocalVectorStore', () => {
     expect(afterDelete).toHaveLength(1);
     expect(afterDelete[0].id).toBe('c2');
   });
+
+  it('backs up corrupt vectors.json instead of silently discarding it and leaves no temp files on save', async () => {
+    const filePath = path.join(tmpDir, 'vectors.json');
+    fs.writeFileSync(filePath, '{corrupt json', 'utf-8');
+
+    const store = new LocalVectorStore(filePath);
+    const filesAfterLoad = fs.readdirSync(tmpDir);
+    const backup = filesAfterLoad.find((f) => f.startsWith('vectors.json.corrupt-'));
+    expect(backup).toBeDefined();
+    expect(fs.readFileSync(path.join(tmpDir, backup!), 'utf-8')).toBe(
+      '{corrupt json',
+    );
+
+    await store.upsertChunks([
+      {
+        id: 'c1',
+        folderId: 'f1',
+        documentId: 'doc-1',
+        documentName: 'note.md',
+        pageNumber: 1,
+        chunkIndex: 0,
+        heading: 'Test',
+        text: 'valid content',
+        embedding: [1, 0, 0],
+      },
+    ]);
+
+    const filesAfterSave = fs.readdirSync(tmpDir);
+    expect(filesAfterSave.some((f) => f.endsWith('.tmp'))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(filePath, 'utf-8'))).toHaveLength(1);
+  });
 });
