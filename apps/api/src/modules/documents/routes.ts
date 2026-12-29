@@ -17,6 +17,7 @@ import {
 } from '../../rag/index.js';
 import type { ExtractedPage, RagSystem } from '../../rag/index.js';
 import { buildNodeContentResponse } from '../graph/contentService.js';
+import { isValidDocumentId } from '../graph/pageStore.js';
 import type { PageStore } from '../graph/pageStore.js';
 import type { StickyNoteStore } from '../graph/stickyNoteStore.js';
 import type { VaultStore } from '../graph/vaultStore.js';
@@ -395,6 +396,10 @@ export function createVaultRouter(
     '/documents/:documentId/pages/:pageNumber',
     (req: Request, res: Response) => {
       const documentId = String(req.params.documentId);
+      if (!isValidDocumentId(documentId)) {
+        res.status(400).json({ error: 'Invalid document ID.' });
+        return;
+      }
       const pageNumber = Number(req.params.pageNumber);
       const pages = pageStore.getPages(documentId);
 

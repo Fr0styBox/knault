@@ -145,4 +145,43 @@ describe('documents routes', () => {
       expect(badTopKRes.status).toBe(400);
     });
   });
+
+  it('rejects path traversal documentIds in PageStore and page browse route', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { createVaultRouter } = await import('../../modules/documents/routes.js');
+    const { VaultStore } = await import('../../modules/graph/vaultStore.js');
+    const { PageStore } = await import('../../modules/graph/pageStore.js');
+    const { StickyNoteStore } = await import('../../modules/graph/stickyNoteStore.js');
+    const { CreatedNoteStore } = await import('../../modules/notes/noteStore.js');
+    const { RagSystem } = await import('../../rag/pipeline.js');
+
+    const dataDir = path.join(ws.dir, 'data');
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dataDir, 'secret.json'),
+      JSON.stringify([{ pageNumber: 1, text: 'TOP SECRET', lines: [] }]),
+      'utf-8',
+    );
+
+    const pageStore = new PageStore();
+    expect(pageStore.getPages('../secret')).toEqual([]);
+    expect(() => pageStore.savePages('../secret', [])).toThrow(/invalid document id/i);
+
+    const app = buildTestApp(
+      createVaultRouter(
+        new VaultStore(),
+        new RagSystem({ mode: 'local', geminiApiKey: '', groqApiKey: '' }),
+        pageStore,
+        new StickyNoteStore(),
+        new CreatedNoteStore(),
+      ),
+    );
+
+    await withTestServer(app, async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/api/documents/..%2Fsecret/pages/1`);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'Invalid document ID.' });
+    });
+  });
 });

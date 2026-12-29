@@ -46,6 +46,12 @@ function stitchChunksLosslessly(chunks: string[]): string {
   return result;
 }
 
+const DOCUMENT_ID_RE = /^[a-zA-Z0-9_-]+$/;
+
+export function isValidDocumentId(documentId: string): boolean {
+  return DOCUMENT_ID_RE.test(documentId);
+}
+
 /**
  * Persists every extracted PDF page verbatim so clicking ANY node in the
  * knowledge graph can display 100% complete PDF content with zero truncation.
@@ -54,7 +60,15 @@ export class PageStore {
   private readonly cache = new Map<string, ExtractedPage[]>();
 
   private filePath(documentId: string): string {
-    return path.join(PAGES_DIR, `${documentId}.json`);
+    if (!isValidDocumentId(documentId)) {
+      throw Object.assign(new Error('Invalid document ID.'), { statusCode: 400 });
+    }
+    const baseDir = path.resolve(PAGES_DIR);
+    const resolved = path.resolve(baseDir, `${documentId}.json`);
+    if (!resolved.startsWith(baseDir + path.sep)) {
+      throw Object.assign(new Error('Invalid document ID.'), { statusCode: 400 });
+    }
+    return resolved;
   }
 
   savePages(documentId: string, pages: ExtractedPage[]): void {
@@ -69,6 +83,8 @@ export class PageStore {
   }
 
   getPages(documentId: string): ExtractedPage[] {
+    if (!isValidDocumentId(documentId)) return [];
+
     const cached = this.cache.get(documentId);
     if (cached) return cached;
 
@@ -95,6 +111,7 @@ export class PageStore {
   }
 
   deletePages(documentId: string): void {
+    if (!isValidDocumentId(documentId)) return;
     this.cache.delete(documentId);
     const target = this.filePath(documentId);
     if (fs.existsSync(target)) {
