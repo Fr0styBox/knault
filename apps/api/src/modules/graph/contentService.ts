@@ -119,7 +119,7 @@ export function buildNodeContentResponse(
           (n) =>
             !subtreeIds.has(n.id) &&
             n.level > 0 &&
-            (n.documentId ?? docId) === docId &&
+            n.documentId === docId &&
             (n.pageRange?.start ?? 0) > endPage,
         )
         .map((n) => n.pageRange!.start);
@@ -160,7 +160,12 @@ export function buildNodeContentResponse(
   let sectionContent = '';
   if (pagesToShow.length > 0) {
     const siblings = allNodes
-      .filter((n) => n.parentNodeId === node.parentNodeId && n.id !== node.id)
+      .filter(
+        (n) =>
+          n.parentNodeId === node.parentNodeId &&
+          n.id !== node.id &&
+          (!node.documentId || n.documentId === node.documentId),
+      )
       .sort((a, b) => (a.pageRange?.start ?? 0) - (b.pageRange?.start ?? 0));
 
     const nextSibling = siblings.find(
@@ -181,10 +186,11 @@ export function buildNodeContentResponse(
         }
       }
 
-      // On last page only, if next sibling clearly starts later on the SAME page, trim cleanly
+      // On last page only, if next sibling from the same document clearly starts later on the SAME page, trim cleanly
       if (
         idx === pagesToShow.length - 1 &&
         nextSibling &&
+        nextSibling.documentId === p.documentId &&
         nextSibling.pageRange?.start === p.pageNumber
       ) {
         const endOffset = findHeadingOffset(body, nextSibling.label);
@@ -202,8 +208,9 @@ export function buildNodeContentResponse(
     }
   }
 
+  const distinctMatchedDocs = new Set(matchedPages.map((p) => p.documentId));
   const effectiveRange =
-    matchedPages.length > 0
+    matchedPages.length > 0 && distinctMatchedDocs.size === 1
       ? {
           start: matchedPages[0].pageNumber,
           end: matchedPages[matchedPages.length - 1].pageNumber,
