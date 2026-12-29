@@ -49,23 +49,31 @@ function wrapText(
   const words = text.trim().split(/\s+/);
   const lines: string[] = [];
   let current = '';
+  let truncated = false;
 
-  for (const word of words) {
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
     const candidate = current ? `${current} ${word}` : word;
     if (ctx.measureText(candidate).width <= maxWidth) {
       current = candidate;
     } else {
       if (current) lines.push(current);
       current = word;
-      if (lines.length === maxLines - 1) break;
+      if (lines.length === maxLines - 1) {
+        if (i < words.length - 1) truncated = true;
+        break;
+      }
     }
   }
   if (current) lines.push(current);
-  if (lines.length > maxLines) lines.length = maxLines;
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    truncated = true;
+  }
 
-  // Truncate final line if it still overflows
+  // Append ellipsis when words were dropped or the final line overflows
   const lastIdx = lines.length - 1;
-  if (lastIdx >= 0 && ctx.measureText(lines[lastIdx]).width > maxWidth) {
+  if (lastIdx >= 0 && (truncated || ctx.measureText(lines[lastIdx]).width > maxWidth)) {
     let trimmed = lines[lastIdx];
     while (trimmed.length > 1 && ctx.measureText(`${trimmed}…`).width > maxWidth) {
       trimmed = trimmed.slice(0, -1);

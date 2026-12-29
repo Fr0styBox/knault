@@ -41,7 +41,7 @@ export interface ProviderQuotaState {
 
 export function isQuotaErrorMessage(message?: string): boolean {
   if (!message) return false;
-  return /429|quota|rate limit|resource_exhausted|exceeded|tokens per day|\btpd\b|\brpd\b/i.test(
+  return /\b429\b|quota|rate limit|resource_exhausted|quota exceeded|rate limit exceeded|tokens per day|\btpd\b|\brpd\b/i.test(
     message,
   );
 }

@@ -6,7 +6,7 @@
   "scripts": {
     "dev:api": "pnpm --filter @knowledge-vault/api dev",
     "dev:web": "pnpm --filter @knowledge-vault/web dev",
-    "dev:desktop": "pnpm --filter @knowledge-vault/web build && pnpm --filter @knowledge-vault/api build && pnpm --filter @knowledge-vault/desktop start",
+    "dev:desktop": "pnpm --filter @knowledge-vault/shared build && pnpm --filter @knowledge-vault/web build && pnpm --filter @knowledge-vault/api build && pnpm --filter @knowledge-vault/desktop start",
     "build:desktop": "pnpm --filter @knowledge-vault/shared build && pnpm --filter @knowledge-vault/api build && pnpm --filter @knowledge-vault/web build && node apps/desktop/bundle-api.mjs && pnpm --filter @knowledge-vault/desktop dist:win",
     "build:desktop:mac": "pnpm --filter @knowledge-vault/shared build && pnpm --filter @knowledge-vault/api build && pnpm --filter @knowledge-vault/web build && node apps/desktop/bundle-api.mjs && pnpm --filter @knowledge-vault/desktop dist:mac",
     "build:desktop:linux": "pnpm --filter @knowledge-vault/shared build && pnpm --filter @knowledge-vault/api build && pnpm --filter @knowledge-vault/web build && node apps/desktop/bundle-api.mjs && pnpm --filter @knowledge-vault/desktop dist:linux",

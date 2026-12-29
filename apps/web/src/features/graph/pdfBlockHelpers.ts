@@ -8,7 +8,7 @@ export type PdfBlockData =
   | { kind: 'paragraph'; text: string };
 
 export const PAGE_DIVIDER_RE = /^━━━\s*(.+?)\s*━━━$/;
-export const BULLET_LINE_RE = /^(?:[\uE000-\uF8FF•◦▪▫●■*►▶➤]|-\s+)\s*(.+)$/;
+export const BULLET_LINE_RE = /^(?:[\uE000-\uF8FF•◦▪▫●■►▶➤]|[-*]\s+)\s*(.+)$/;
 export const ORDERED_LINE_RE = /^(\d+[.)]|[ivxlcdm]+\)|[a-z]\))\s+(.+)$/i;
 export const NUMBERED_HEADING_RE = /^\d+(?:\.\d+)*\.\s+[A-Z].{2,85}$/;
 
