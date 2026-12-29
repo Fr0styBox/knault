@@ -43,6 +43,7 @@ export function App() {
     >
       {vault.activeGraph ? (
         <KnowledgeGraphView
+          key={vault.activeGraph.folderId}
           graph={vault.activeGraph}
           sidebarCollapsed={vault.sidebarCollapsed}
           defaultDocumentId={

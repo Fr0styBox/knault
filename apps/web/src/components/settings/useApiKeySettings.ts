@@ -22,7 +22,11 @@ export function useApiKeySettings(
   } | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setApiKeyInput('');
+      setShowKey(false);
+      return;
+    }
     let cancelled = false;
     setIsLoadingStatus(true);
     setFeedback(null);
@@ -85,8 +89,10 @@ export function useApiKeySettings(
   };
 
   const handleSelectProvider = async (next: AiProvider) => {
+    if (isSaving) return;
     setSelectedProvider(next);
     setApiKeyInput('');
+    setShowKey(false);
     setFeedback(null);
     const nextStatus = next === 'groq' ? status?.groq : status?.gemini;
     if (nextStatus?.hasKey && status?.provider !== next) {
@@ -98,8 +104,14 @@ export function useApiKeySettings(
           type: 'success',
           message: `Switched active AI provider to ${next === 'groq' ? 'Groq' : 'Gemini'}.`,
         });
-      } catch {
-        // ignore switch error
+      } catch (err) {
+        setFeedback({
+          type: 'error',
+          message:
+            err instanceof Error
+              ? err.message
+              : 'Failed to switch AI provider.',
+        });
       }
     }
   };
