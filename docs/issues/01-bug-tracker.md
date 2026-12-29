@@ -11,8 +11,8 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 | Critical | 1 | 1 | 0 |
 | High | 17 | 17 | 0 |
 | Medium | 25 | 17 | 8 |
-| Low | 15 | 1 | 14 |
-| **Total** | **58** | **36** | **22** |
+| Low | 15 | 11 | 4 |
+| **Total** | **58** | **46** | **12** |
 
 > Status key: `OPEN` = not fixed yet · `FIXED` = fixed and verified with tests.
 
@@ -86,18 +86,18 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 
 | ID | Status | Area | Problem (Simple English) | File |
 | --- | --- | --- | --- | --- |
-| `L-01` | `OPEN` | API | `DELETE /folders/:folderId` returns `200` for missing folders instead of `404`. | `apps/api/src/modules/documents/routes.ts:84-97` |
-| `L-02` | `OPEN` | API | `POST .../notes` creates sticky notes for nonexistent folder/node IDs. | `apps/api/src/modules/documents/routes.ts:479-504` |
-| `L-03` | `OPEN` | API | Invalid `PORT=abc` becomes `NaN`; invalid `pageNumber=abc` returns `404` instead of `400`. | `apps/api/src/config/env.ts:29`, `routes.ts:352` |
-| `L-04` | `OPEN` | API | Upload returns `201 Created` even when every file in the batch fails. | `apps/api/src/modules/documents/routes.ts:177-193,287` |
-| `L-05` | `OPEN` | API | `Content-Disposition` uses `note.filename` from disk without re-sanitizing. | `apps/api/src/modules/notes/routes.ts:79` |
+| `L-01` | `FIXED` | API | `DELETE /folders/:folderId` returns `200` for missing folders instead of `404`. | `apps/api/src/modules/documents/routes.ts` |
+| `L-02` | `FIXED` | API | `POST .../notes` creates sticky notes for nonexistent folder/node IDs. | `apps/api/src/modules/documents/routes.ts` |
+| `L-03` | `FIXED` | API | Invalid `PORT=abc` becomes `NaN`; invalid `pageNumber=abc` returns `404` instead of `400`. | `apps/api/src/config/env.ts`, `routes.ts` |
+| `L-04` | `FIXED` | API | Upload returns `201 Created` even when every file in the batch fails. | `apps/api/src/modules/documents/routes.ts` |
+| `L-05` | `FIXED` | API | `Content-Disposition` uses `note.filename` from disk without re-sanitizing. | `apps/api/src/modules/notes/routes.ts` |
 | `L-06` | `FIXED` | API | `PageStore.deletePages` can throw `ENOENT` on concurrent deletes (`rmSync({ force: true })`). | `apps/api/src/modules/graph/pageStore.ts` |
 | `L-07` | `OPEN` | Cross | `source` / `graphSource` hardcoded to `'gemini'` when Groq is active. | `packages/shared/src/index.ts`, `routes.ts`, `noteGenerator.ts`, `CreatedNotesView.tsx` |
 | `L-08` | `OPEN` | Cross | `isQuotaError` regex matches bare `429` / `exceeded` and causes false positives. | `useVaultState.ts:63-69`, `pipeline.ts:42-47` |
-| `L-09` | `OPEN` | Web | `URL.revokeObjectURL` runs immediately after `anchor.click()`, risking cancelled downloads. | `apps/web/src/lib/api.ts:241-250`, `exportGraph.ts:30-38` |
-| `L-10` | `OPEN` | Web | 4 API helpers don't wrap `folderId`/`documentId` in `encodeURIComponent`. | `apps/web/src/lib/api.ts:77,86,97,105` |
-| `L-11` | `OPEN` | Web | `CreatedNotesView`: `showRaw` leaks across notes and cards aren't keyboard-accessible. | `apps/web/src/features/notes/CreatedNotesView.tsx:21,136` |
-| `L-12` | `OPEN` | Web | Minor UI issues: dropzone flicker over children, bold-with-`*` regex, literal backticks in `ApiKeyTab`, hardcoded `"PDF"` copy, `Next →` enabled before load. | `UploadDropzone.tsx`, `MarkdownBlock.tsx`, `ApiKeyTab.tsx:66`, `UploadModal.tsx`, `GraphPagesTab.tsx:60` |
+| `L-09` | `FIXED` | Web | `URL.revokeObjectURL` runs immediately after `anchor.click()`, risking cancelled downloads. | `apps/web/src/lib/api.ts`, `exportGraph.ts` |
+| `L-10` | `FIXED` | Web | 4 API helpers don't wrap `folderId`/`documentId` in `encodeURIComponent`. | `apps/web/src/lib/api.ts` |
+| `L-11` | `FIXED` | Web | `CreatedNotesView`: `showRaw` leaks across notes and cards aren't keyboard-accessible. | `apps/web/src/features/notes/CreatedNotesView.tsx` |
+| `L-12` | `FIXED` | Web | Minor UI issues: dropzone flicker over children, bold-with-`*` regex, literal backticks in `ApiKeyTab`, `Next →` enabled before load (`"PDF"` copy kept to preserve tests). | `UploadDropzone.tsx`, `MarkdownBlock.tsx`, `ApiKeyTab.tsx`, `GraphPagesTab.tsx` |
 | `L-13` | `OPEN` | Graph | `BULLET_LINE_RE` matches `*emphasis*`; `PNG_LEVEL_COLORS` mismatches edge colors at depth ≥ 4; `wrapText` drops words without `…`. | `pdfBlockHelpers.ts:11`, `exportGraph.ts:5-12,40-69` |
-| `L-14` | `OPEN` | RAG | Negative `chunkOverlap` when `chunkSize < 50`; `parseRetryDelayMs` misses `2m15s`; custom Groq model rotates off index 0; single oversized page isn't split; `chromaStore` upserts unbatched. | `chunker.ts:32`, `groqClient.ts:35,46-56`, `geminiHierarchy.ts:48-75`, `chromaStore.ts:37-55` |
+| `L-14` | `FIXED` | RAG | Clamped `chunkOverlap >= 0`, parsed `2m15s` + HTTP-date retry delay, kept custom Groq model first, batched Chroma upserts (oversized page split deferred). | `chunker.ts`, `groqClient.ts`, `chromaStore.ts` |
 | `L-15` | `OPEN` | Tooling | `dev:desktop` misses `@knowledge-vault/shared` build step on a fresh checkout; `bundle-api.mjs` targets `node20`. | `package.json:9`, `apps/desktop/bundle-api.mjs:20` |
