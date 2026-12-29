@@ -27,11 +27,13 @@ All automated tests run via **Vitest** across both workspaces (`apps/api` and `a
 | `src/__tests__/lib/embedder.test.ts` | 2 | Deterministic L2-normalized local hash embeddings |
 | `src/__tests__/lib/env.test.ts` | 3 | `.env` load precedence (`process.env` > `apps/api/.env` > root `../../.env`) |
 | `src/__tests__/lib/errorHandler.test.ts` | 7 | `headersSent` guard, `MulterError` (`413`/`400`), `4xx` passthrough, `5xx` redaction |
-| `src/__tests__/lib/extractor.test.ts` | 6 | Supported extensions, Markdown/TXT/PPTX parsing, legacy `.ppt` rejection, PDF cleanup |
-| `src/__tests__/lib/hierarchy.test.ts` | 2 | Multi-level heading graph, noise filtering, sibling grouping fallback |
+| `src/__tests__/lib/extractor.test.ts` | 7 | Supported extensions, Markdown/TXT/PPTX parsing (incl. self-closing XML), legacy `.ppt` rejection, PDF cleanup |
+| `src/__tests__/lib/geminiHierarchy.test.ts` | 4 | JSON fence/trailing-comma extraction and multi-doc page snippet scoping |
+| `src/__tests__/lib/groqClient.test.ts` | 2 | Caller `maxTokens` forwarding and `finish_reason: 'length'` truncation handling |
+| `src/__tests__/lib/hierarchy.test.ts` | 3 | Multi-level heading graph, noise filtering, duplicate sibling stack, grouping fallback |
 | `src/__tests__/lib/noteGenerator.test.ts` | 2 | Filename slugify and offline structured Markdown note generation |
 | `src/__tests__/services/stores.test.ts` | 5 | Temp-workspace persistence, prototype-key safety, cascade `deleteDocument` |
-| `src/__tests__/services/vectorStore.test.ts` | 1 | Local vector upsert, folder-scoped search, persistence, and delete |
+| `src/__tests__/services/vectorStore.test.ts` | 2 | Local vector upsert, folder-scoped search, persistence, delete, corrupt backup & atomic save |
 | `src/__tests__/routes/documents.routes.test.ts` | 2 | Folder delete cleanup, input validation, and pre-upload folder existence check |
 | `src/__tests__/routes/settings.routes.test.ts` | 1 | `GET`/`POST /api/settings/api-key` masking, save, select, remove |
 | `src/__tests__/routes/notes.routes.test.ts` | 3 | `404` checks, input validation, and offline `direct` note generation |

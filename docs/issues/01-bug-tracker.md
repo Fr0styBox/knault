@@ -9,10 +9,10 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 | Severity | Total | Fixed | Open |
 | --- | --- | --- | --- |
 | Critical | 1 | 1 | 0 |
-| High | 17 | 0 | 17 |
+| High | 17 | 5 | 12 |
 | Medium | 25 | 8 | 17 |
 | Low | 15 | 0 | 15 |
-| **Total** | **58** | **9** | **49** |
+| **Total** | **58** | **14** | **44** |
 
 > Status key: `OPEN` = not fixed yet · `FIXED` = fixed and verified with tests.
 
@@ -35,13 +35,13 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 | `H-03` | `OPEN` | API | If AI fails during `rebuild-graph` (429/timeout/503), it overwrites a good AI graph with a basic heading graph. | `apps/api/src/modules/documents/routes.ts:446-468` | Keep existing graph on AI error and return an error/warning instead. |
 | `H-04` | `OPEN` | Security | `POST /settings/api-key` turns unknown actions into `save` and missing `apiKey` into `""`, silently wiping saved API keys. | `apps/api/src/modules/settings/routes.ts:162-188` | Validate `provider`, `action`, and require non-empty `apiKey` for `save`; return `400` otherwise. |
 | `H-05` | `OPEN` | Security | CORS allows `origin: 'null'`, API has no auth, and server binds to all interfaces (`0.0.0.0`). | `apps/api/src/index.ts:20-29,64` | Default bind to `127.0.0.1` and restrict `origin: 'null'`. |
-| `H-06` | `OPEN` | Data | All 5 JSON stores + local vector store overwrite files directly and turn corrupt JSON into empty data silently. | `vaultStore.ts`, `stickyNoteStore.ts`, `pageStore.ts`, `noteStore.ts`, `settings/routes.ts`, `localVectorStore.ts` | Write to a temp file then rename atomically; back up corrupt files instead of wiping. |
+| `H-06` | `OPEN` | Data | 5 JSON stores overwrite files directly and turn corrupt JSON into empty data silently (`localVectorStore.ts` fixed). | `vaultStore.ts`, `stickyNoteStore.ts`, `pageStore.ts`, `noteStore.ts`, `settings/routes.ts` | **Partial (`localVectorStore.ts` fixed):** Remaining 5 stores still need temp-file + rename and corrupt backup. |
 | `H-07` | `OPEN` | API | `totalPages` is counted twice on incremental upload, and two simultaneous uploads can overwrite each other's graph changes. | `apps/api/src/modules/documents/routes.ts:117,156,221`, `vaultStore.ts:145-149` | Don't mutate live graph objects; snapshot base `totalPages` and serialize per-folder writes. |
-| `H-08` | `OPEN` | RAG | Multi-document graph merge/consolidation maps pages only by `pageNumber`, so later files overwrite page 1, 2, etc. from earlier files. | `apps/api/src/rag/geminiHierarchy.ts:555,864-866`, `apps/api/src/modules/documents/routes.ts:244-279` | Key page text by `${documentId}:${pageNumber}`. |
-| `H-09` | `OPEN` | RAG | Groq client caps `max_tokens` at `4096` even when callers ask for `8192` or `12288`, and ignores `finish_reason === 'length'`. | `apps/api/src/rag/groqClient.ts:91,132-139` | Respect caller token limits and treat truncated responses as errors. |
-| `H-10` | `OPEN` | RAG | `extractJsonText` breaks when JSON contains inner code fences and removes `,}` / `,]` even inside normal text strings. | `apps/api/src/rag/geminiHierarchy.ts:77-83` | Anchor outer fence stripping and only clean trailing commas on parse fallback. |
-| `H-11` | `OPEN` | RAG | When a heading repeats under the same parent, the fallback parser skips pushing it back on the stack, so following content goes under the wrong parent. | `apps/api/src/rag/hierarchyBuilder.ts:282-306` | Reuse/push the existing sibling node back onto the stack. |
-| `H-12` | `OPEN` | RAG | PPTX XML regex matches self-closing `<a:p/>` and `<a:t/>` tags, pulling raw XML into slide text. | `apps/api/src/rag/extractor.ts:233-240` | Match only non-self-closing `<a:p>` and `<a:t>` tags (or use an XML parser). |
+| `H-08` | `FIXED` | RAG | Multi-document graph merge/consolidation maps pages only by `pageNumber`, so later files overwrite page 1, 2, etc. from earlier files. | `apps/api/src/rag/geminiHierarchy.ts`, `apps/api/src/modules/documents/routes.ts` | **Fixed (`7e5e4bc`):** Scoped page lookup by `documentId:pageNumber` + test. |
+| `H-09` | `FIXED` | RAG | Groq client caps `max_tokens` at `4096` even when callers ask for `8192` or `12288`, and ignores `finish_reason === 'length'`. | `apps/api/src/rag/groqClient.ts` | **Fixed (`75fef3a`):** Forwarded caller `maxTokens` and rejected truncated responses + tests. |
+| `H-10` | `FIXED` | RAG | `extractJsonText` breaks when JSON contains inner code fences and removes `,}` / `,]` even inside normal text strings. | `apps/api/src/rag/geminiHierarchy.ts` | **Fixed (`a3b858b`):** Anchored outer fence regex and string-aware trailing-comma fallback + tests. |
+| `H-11` | `FIXED` | RAG | When a heading repeats under the same parent, the fallback parser skips pushing it back on the stack, so following content goes under the wrong parent. | `apps/api/src/rag/hierarchyBuilder.ts` | **Fixed (`d6855e4`):** Reused existing sibling node on stack + test. |
+| `H-12` | `FIXED` | RAG | PPTX XML regex matches self-closing `<a:p/>` and `<a:t/>` tags, pulling raw XML into slide text. | `apps/api/src/rag/extractor.ts` | **Fixed (`2f9f534`):** Rejected self-closing `<a:p/>`, `<a:t/>`, and prefix tags like `<a:tab/>` + test. |
 | `H-13` | `OPEN` | Web | When a file fails to parse on upload, UI shows a misleading `VECTOR_STORE` warning instead of the real `r.error` message. | `apps/web/src/hooks/useVaultState.ts:234-261` | Check `r.error` first before checking `!r.storedInChroma` and `aiError`. |
 | `H-14` | `OPEN` | Web | `UploadModal` resets everything the user typed whenever `folders` updates in the background. | `apps/web/src/features/documents/UploadModal.tsx:39-55` | Only reset when `isOpen` changes from `false` to `true`. |
 | `H-15` | `OPEN` | Web | `parseMarkdown` breaks on single-line triple-backtick code, tables without a blank line before them, and `---` lines after `|`. | `apps/web/src/features/notes/parseMarkdown.ts:32-44,53-68,101-109` | Tighten fence and table separator rules; stop paragraph loop before tables. |
