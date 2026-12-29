@@ -37,6 +37,10 @@
 
 Whether you are studying a 200-page textbook, organizing lecture slides, or building a personal revision vault, **knault** brings your entire workflow into one distraction-free workspace across **Web**, **Docker**, and **Electron Desktop**.
 
+<p align="center">
+  <img src="./assets/knault-demo.gif" alt="knault 10-second product demo" width="100%" />
+</p>
+
 ### What Knault?
 
  **Auto Mind-Map + Verbatim Source**
