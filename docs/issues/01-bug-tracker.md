@@ -9,10 +9,10 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 | Severity | Total | Fixed | Open |
 | --- | --- | --- | --- |
 | Critical | 1 | 1 | 0 |
-| High | 17 | 5 | 12 |
+| High | 17 | 8 | 9 |
 | Medium | 25 | 8 | 17 |
 | Low | 15 | 0 | 15 |
-| **Total** | **58** | **14** | **44** |
+| **Total** | **58** | **17** | **41** |
 
 > Status key: `OPEN` = not fixed yet · `FIXED` = fixed and verified with tests.
 
@@ -30,11 +30,11 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 
 | ID | Status | Area | Problem (Simple English) | File | Fix |
 | --- | --- | --- | --- | --- | --- |
-| `H-01` | `OPEN` | Security | `documentId` is used directly in a file path. `..%2F` can read `.json` files outside `data/pages/`. | `apps/api/src/modules/graph/pageStore.ts:59`, `apps/api/src/modules/documents/routes.ts:349` | Validate `documentId` with `/^[a-zA-Z0-9_-]+$/` and check path stays inside `PAGES_DIR`. |
+| `H-01` | `FIXED` | Security | `documentId` is used directly in a file path. `..%2F` can read `.json` files outside `data/pages/`. | `apps/api/src/modules/graph/pageStore.ts`, `apps/api/src/modules/documents/routes.ts` | **Fixed (`ab69d5f`):** Added `isValidDocumentId` + containment check + test. |
 | `H-02` | `OPEN` | API | `rebuild-graph` only reads `documents[0]` (the newest file), so rebuilding deletes graph nodes for all older files in the folder. | `apps/api/src/modules/documents/routes.ts:389-396,468` | Rebuild across all `folder.documents`. |
 | `H-03` | `OPEN` | API | If AI fails during `rebuild-graph` (429/timeout/503), it overwrites a good AI graph with a basic heading graph. | `apps/api/src/modules/documents/routes.ts:446-468` | Keep existing graph on AI error and return an error/warning instead. |
-| `H-04` | `OPEN` | Security | `POST /settings/api-key` turns unknown actions into `save` and missing `apiKey` into `""`, silently wiping saved API keys. | `apps/api/src/modules/settings/routes.ts:162-188` | Validate `provider`, `action`, and require non-empty `apiKey` for `save`; return `400` otherwise. |
-| `H-05` | `OPEN` | Security | CORS allows `origin: 'null'`, API has no auth, and server binds to all interfaces (`0.0.0.0`). | `apps/api/src/index.ts:20-29,64` | Default bind to `127.0.0.1` and restrict `origin: 'null'`. |
+| `H-04` | `FIXED` | Security | `POST /settings/api-key` turns unknown actions into `save` and missing `apiKey` into `""`, silently wiping saved API keys. | `apps/api/src/modules/settings/routes.ts` | **Fixed (`e350f80`):** Validated `provider`, `action`, and non-empty `apiKey` + test. |
+| `H-05` | `FIXED` | Security | CORS allows `origin: 'null'`, API has no auth, and server binds to all interfaces (`0.0.0.0`). | `apps/api/src/config/env.ts`, `apps/api/src/index.ts`, `apps/desktop/main.cjs`, `Dockerfile.api` | **Fixed (`d174905`):** Defaults `HOST=127.0.0.1` (`0.0.0.0` in Docker) and gates `Origin: null` behind `ALLOW_NULL_ORIGIN=true` (set in Electron). Local-first mode intentionally has no auth yet. |
 | `H-06` | `OPEN` | Data | 5 JSON stores overwrite files directly and turn corrupt JSON into empty data silently (`localVectorStore.ts` fixed). | `vaultStore.ts`, `stickyNoteStore.ts`, `pageStore.ts`, `noteStore.ts`, `settings/routes.ts` | **Partial (`localVectorStore.ts` fixed):** Remaining 5 stores still need temp-file + rename and corrupt backup. |
 | `H-07` | `OPEN` | API | `totalPages` is counted twice on incremental upload, and two simultaneous uploads can overwrite each other's graph changes. | `apps/api/src/modules/documents/routes.ts:117,156,221`, `vaultStore.ts:145-149` | Don't mutate live graph objects; snapshot base `totalPages` and serialize per-folder writes. |
 | `H-08` | `FIXED` | RAG | Multi-document graph merge/consolidation maps pages only by `pageNumber`, so later files overwrite page 1, 2, etc. from earlier files. | `apps/api/src/rag/geminiHierarchy.ts`, `apps/api/src/modules/documents/routes.ts` | **Fixed (`7e5e4bc`):** Scoped page lookup by `documentId:pageNumber` + test. |
