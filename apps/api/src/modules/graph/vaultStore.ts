@@ -167,9 +167,40 @@ export class VaultStore {
       const removedNodeIds = new Set(
         graph.nodes.filter((n) => n.documentId === documentId).map((n) => n.id),
       );
+
+      // Cascade to descendant nodes so deleting a parent node does not leave orphan children
+      let added = true;
+      while (added) {
+        added = false;
+        for (const node of graph.nodes) {
+          if (
+            !removedNodeIds.has(node.id) &&
+            node.parentNodeId &&
+            removedNodeIds.has(node.parentNodeId)
+          ) {
+            removedNodeIds.add(node.id);
+            added = true;
+          }
+        }
+        for (const edge of graph.edges) {
+          if (removedNodeIds.has(edge.source) && !removedNodeIds.has(edge.target)) {
+            removedNodeIds.add(edge.target);
+            added = true;
+          }
+        }
+      }
+
       graph.nodes = graph.nodes.filter((n) => !removedNodeIds.has(n.id));
       graph.edges = graph.edges.filter(
         (e) => !removedNodeIds.has(e.source) && !removedNodeIds.has(e.target),
+      );
+      graph.maxDepth =
+        graph.nodes.length > 0
+          ? Math.max(0, ...graph.nodes.map((n) => n.level))
+          : 0;
+      graph.totalPages = folder.documents.reduce(
+        (sum, d) => sum + (d.pageCount ?? 0),
+        0,
       );
     }
 

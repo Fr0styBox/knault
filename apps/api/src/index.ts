@@ -46,7 +46,7 @@ const ragSystem = new RagSystem({
   aiProvider: storedSettings.provider || env.aiProvider,
 });
 
-app.use('/api', createVaultRouter(vaultStore, ragSystem, pageStore, stickyNoteStore));
+app.use('/api', createVaultRouter(vaultStore, ragSystem, pageStore, stickyNoteStore, createdNoteStore));
 app.use('/api', createNotesRouter(vaultStore, pageStore, ragSystem, createdNoteStore));
 app.use(
   '/api',

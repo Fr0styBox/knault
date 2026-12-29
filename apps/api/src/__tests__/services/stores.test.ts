@@ -35,6 +35,64 @@ describe('JSON-backed stores (isolated temp workspace)', () => {
     // Subject root stays, document-specific nodes and edges are removed
     expect(reloaded.getGraph(folder.id)?.nodes).toHaveLength(1);
     expect(reloaded.getGraph(folder.id)?.edges).toHaveLength(0);
+    expect(reloaded.getGraph(folder.id)?.maxDepth).toBe(0);
+    expect(reloaded.getGraph(folder.id)?.totalPages).toBe(0);
+  });
+
+  it('cascades deleteDocument to orphan child nodes without documentId', async () => {
+    const { VaultStore } = await import('../../modules/graph/vaultStore.js');
+    const store = new VaultStore();
+    const folder = store.createFolder({ name: 'Networks' });
+    const rootId = store.getGraph(folder.id)!.nodes[0].id;
+
+    store.addDocumentAndGraph(
+      folder.id,
+      {
+        id: 'doc-a',
+        folderId: folder.id,
+        name: 'a.pdf',
+        size: 100,
+        pageCount: 12,
+        chunkCount: 4,
+        status: 'ready',
+        uploadedAt: '2026-01-01T00:00:00.000Z',
+      },
+      [
+        {
+          id: 'topic-a',
+          parentNodeId: rootId,
+          label: 'TCP',
+          type: 'topic',
+          level: 1,
+          summary: 'TCP',
+          keywords: [],
+          documentId: 'doc-a',
+          references: [],
+        },
+        {
+          id: 'subtopic-orphan-risk',
+          parentNodeId: 'topic-a',
+          label: 'Congestion Control',
+          type: 'subtopic',
+          level: 2,
+          summary: 'Windowing',
+          keywords: [],
+          references: [],
+        },
+      ],
+      [
+        { id: 'e-root-topic', source: rootId, target: 'topic-a', relation: 'contains' },
+        { id: 'e-topic-sub', source: 'topic-a', target: 'subtopic-orphan-risk', relation: 'contains' },
+      ],
+      { maxDepth: 2, totalPages: 12 },
+    );
+
+    expect(store.deleteDocument(folder.id, 'doc-a')).toBe(true);
+    const graph = store.getGraph(folder.id)!;
+    expect(graph.nodes.map((n) => n.id)).toEqual([rootId]);
+    expect(graph.edges).toEqual([]);
+    expect(graph.maxDepth).toBe(0);
+    expect(graph.totalPages).toBe(0);
   });
 
   it('supports CRUD and folder cleanup in StickyNoteStore', async () => {

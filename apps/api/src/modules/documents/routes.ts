@@ -20,6 +20,7 @@ import { buildNodeContentResponse } from '../graph/contentService.js';
 import type { PageStore } from '../graph/pageStore.js';
 import type { StickyNoteStore } from '../graph/stickyNoteStore.js';
 import type { VaultStore } from '../graph/vaultStore.js';
+import type { CreatedNoteStore } from '../notes/noteStore.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -61,6 +62,7 @@ export function createVaultRouter(
   ragSystem: RagSystem,
   pageStore: PageStore,
   stickyNoteStore: StickyNoteStore,
+  createdNoteStore: CreatedNoteStore,
 ): Router {
   const router = Router();
 
@@ -92,14 +94,25 @@ export function createVaultRouter(
     const folderId = String(req.params.folderId);
     const docIds = store.deleteFolder(folderId);
     stickyNoteStore.deleteByFolder(folderId);
+    createdNoteStore.deleteByFolder(folderId);
 
     for (const docId of docIds) {
       pageStore.deletePages(docId);
     }
 
-    await Promise.allSettled(
+    const vectorResults = await Promise.allSettled(
       docIds.map((docId) => ragSystem.vectorStore.deleteByDocument(docId)),
     );
+    for (const result of vectorResults) {
+      if (result.status === 'rejected') {
+        console.warn(
+          '[Delete Folder] Vector store cleanup failed:',
+          result.reason instanceof Error
+            ? result.reason.message
+            : String(result.reason),
+        );
+      }
+    }
 
     res.json({ deleted: true, removedDocuments: docIds.length });
   });
@@ -314,8 +327,11 @@ export function createVaultRouter(
       pageStore.deletePages(documentId);
       try {
         await ragSystem.vectorStore.deleteByDocument(documentId);
-      } catch {
-        // Vector store might be offline during local preview
+      } catch (err) {
+        console.warn(
+          '[Delete Document] Vector store cleanup failed:',
+          err instanceof Error ? err.message : String(err),
+        );
       }
 
       res.json({ deleted: true, folder: store.getFolder(folderId) });

@@ -32,6 +32,7 @@ All automated tests run via **Vitest** across both workspaces (`apps/api` and `a
 | `src/__tests__/lib/noteGenerator.test.ts` | 2 | Filename slugify and offline structured Markdown note generation |
 | `src/__tests__/services/stores.test.ts` | 3 | Isolated temp-workspace persistence for `VaultStore`, `StickyNoteStore`, `CreatedNoteStore` |
 | `src/__tests__/services/vectorStore.test.ts` | 1 | Local vector upsert, folder-scoped search, persistence, and delete |
+| `src/__tests__/routes/documents.routes.test.ts` | 1 | Folder delete cleanup (`createdNoteStore`, `stickyNoteStore`, `pageStore`, vector error logging) |
 | `src/__tests__/routes/settings.routes.test.ts` | 1 | `GET`/`POST /api/settings/api-key` masking, save, select, remove |
 | `src/__tests__/routes/notes.routes.test.ts` | 2 | `404` checks and offline `direct` note generation without external fetch |
 | `src/__tests__/integration/notesFlow.test.ts` | 1 | End-to-end create, list, download, delete, and post-delete `404` flow |
