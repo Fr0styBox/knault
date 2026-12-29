@@ -249,6 +249,7 @@ export function createVaultRouter(
         }
       }
 
+      let mergeError: string | undefined;
       // Case 1: Adding new files to a folder that ALREADY has an organized graph ->
       // lock all existing nodes/IDs and attach/group the new batch under ONE branch.
       if (hadExistingGraph && preExistingGraph && batchDocs.length > 0 && batchNodes.length > 0) {
@@ -284,9 +285,13 @@ export function createVaultRouter(
             edges: merged.edges,
           });
         } catch (err) {
-          console.warn(
-            `[Upload] Incremental merge failed: ${err instanceof Error ? err.message : String(err)}`,
-          );
+          mergeError = err instanceof Error ? err.message : String(err);
+          console.warn(`[Upload] Incremental merge failed: ${mergeError}`);
+          for (const item of results) {
+            if (item.document.status === 'ready' && !item.error) {
+              item.aiError = item.aiError ?? mergeError;
+            }
+          }
         }
       } else {
         // Case 2: Brand-new folder with multiple files -> unify into ONE cohesive tree.
@@ -346,6 +351,7 @@ export function createVaultRouter(
       res.status(201).json({
         folder: store.getFolder(folderId),
         results,
+        ...(mergeError ? { mergeError } : {}),
       });
       });
     },
