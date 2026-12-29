@@ -260,4 +260,66 @@ describe('documents routes', () => {
       expect(labels).toContain('Beta Advanced');
     });
   });
+
+  it('preserves existing graph and returns 502 when AI rebuild fails', async () => {
+    const realFetch = globalThis.fetch;
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input, init) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        if (url.startsWith('http://127.0.0.1')) {
+          return realFetch(input, init);
+        }
+        return new Response('invalid api key', { status: 401 });
+      });
+
+    const { createVaultRouter } = await import('../../modules/documents/routes.js');
+    const { VaultStore } = await import('../../modules/graph/vaultStore.js');
+    const { PageStore } = await import('../../modules/graph/pageStore.js');
+    const { StickyNoteStore } = await import('../../modules/graph/stickyNoteStore.js');
+    const { CreatedNoteStore } = await import('../../modules/notes/noteStore.js');
+    const { RagSystem } = await import('../../rag/pipeline.js');
+
+    const vaultStore = new VaultStore();
+    const pageStore = new PageStore();
+    const { folder } = seedSampleFolder(vaultStore, pageStore);
+    const originalNodeIds = vaultStore.getGraph(folder.id)!.nodes.map((n) => n.id);
+
+    const ragSystem = new RagSystem({
+      mode: 'local',
+      geminiApiKey: 'AIzaTestKey123456',
+      groqApiKey: '',
+      aiProvider: 'gemini',
+    });
+
+    const app = buildTestApp(
+      createVaultRouter(
+        vaultStore,
+        ragSystem,
+        pageStore,
+        new StickyNoteStore(),
+        new CreatedNoteStore(),
+      ),
+    );
+
+    try {
+      await withTestServer(app, async (baseUrl) => {
+        const res = await fetch(`${baseUrl}/api/folders/${folder.id}/rebuild-graph`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'full' }),
+        });
+        expect(res.status).toBe(502);
+        const body = (await res.json()) as { aiError?: string; graph?: { nodes: Array<{ id: string }> } };
+        expect(body.aiError).toBeTruthy();
+        expect(body.graph?.nodes.map((n) => n.id)).toEqual(originalNodeIds);
+      });
+
+      expect(vaultStore.getGraph(folder.id)?.nodes.map((n) => n.id)).toEqual(
+        originalNodeIds,
+      );
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

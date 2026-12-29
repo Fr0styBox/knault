@@ -582,6 +582,16 @@ export function createVaultRouter(
           source = 'gemini';
         } catch (err) {
           aiError = err instanceof Error ? err.message : 'Gemini rebuild failed.';
+          // Preserve an existing populated graph on transient AI failure so sticky-note nodeIds stay intact.
+          if (existingGraph && existingGraph.nodes.length > 1) {
+            res.status(502).json({
+              graph: existingGraph,
+              source: existingGraph.source,
+              aiError,
+              error: aiError,
+            });
+            return;
+          }
           const fallback = buildMergedHeadingFallback();
           rebuiltNodes = fallback.nodes;
           rebuiltEdges = fallback.edges;
