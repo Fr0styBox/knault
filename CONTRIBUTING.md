@@ -29,7 +29,7 @@ knowledge-vault/
 
 ### Prerequisites
 
-- **Node.js** 20+
+- **Node.js** 24+ (see `.nvmrc`)
 - **pnpm** (`corepack enable`)
 
 ### 1. Fork & Clone
@@ -139,7 +139,7 @@ pnpm --filter @knowledge-vault/web build
    ```
    Use prefixes like `feat/`, `fix/`, `docs/`, or `chore/`.
 2. **Keep changes focused** and follow the existing TypeScript, React, and Tailwind conventions.
-3. **Verify your changes** by running `pnpm test` and building the affected workspaces.
+3. **Verify your changes** by running `pnpm verify` (builds, typecheck, and all tests) and `pnpm --filter @knowledge-vault/web lint`.
 4. **Commit with a clear message**, for example:
    ```bash
    git commit -m "feat: add keyboard shortcut hint on sidebar toggle"
