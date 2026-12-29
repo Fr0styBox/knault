@@ -83,15 +83,18 @@ export async function uploadDocumentsToFolder(
   for (const file of files) {
     formData.append('files', file);
   }
-  const res = await fetch(`${API_BASE}/folders/${folderId}/documents`, {
-    method: 'POST',
-    body: formData,
-  });
+  const res = await fetch(
+    `${API_BASE}/folders/${encodeURIComponent(folderId)}/documents`,
+    {
+      method: 'POST',
+      body: formData,
+    },
+  );
   return parseJson(res);
 }
 
 export async function deleteFolderApi(folderId: string): Promise<void> {
-  const res = await fetch(`${API_BASE}/folders/${folderId}`, {
+  const res = await fetch(`${API_BASE}/folders/${encodeURIComponent(folderId)}`, {
     method: 'DELETE',
   });
   await parseJson(res);
@@ -102,7 +105,7 @@ export async function deleteDocumentApi(
   documentId: string,
 ): Promise<SubjectFolder> {
   const res = await fetch(
-    `${API_BASE}/folders/${folderId}/documents/${documentId}`,
+    `${API_BASE}/folders/${encodeURIComponent(folderId)}/documents/${encodeURIComponent(documentId)}`,
     { method: 'DELETE' },
   );
   const data = await parseJson<{ folder: SubjectFolder }>(res);
@@ -110,7 +113,7 @@ export async function deleteDocumentApi(
 }
 
 export async function fetchFolderGraph(folderId: string): Promise<KnowledgeGraph> {
-  const res = await fetch(`${API_BASE}/folders/${folderId}/graph`);
+  const res = await fetch(`${API_BASE}/folders/${encodeURIComponent(folderId)}/graph`);
   const data = await parseJson<{ graph: KnowledgeGraph }>(res);
   return data.graph;
 }
@@ -257,7 +260,7 @@ export function triggerMarkdownDownload(filename: string, markdown: string): voi
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export type AiProvider = 'gemini' | 'groq';
