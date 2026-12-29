@@ -160,7 +160,8 @@ async function generateMarkdownWithGemini(
           .map((p) => p.text as string)
           .join('')
           .trim();
-        if (text) return stripOuterMarkdownFence(text);
+        const cleaned = stripOuterMarkdownFence(text).trim();
+        if (cleaned) return cleaned;
         lastError = `Gemini (${model}) returned empty notes.`;
         break;
       }
@@ -168,7 +169,10 @@ async function generateMarkdownWithGemini(
       const errText = await response.text().catch(() => '');
       lastError = `Gemini API error (${response.status}, ${model}): ${errText.slice(0, 180)}`;
       const isTransient =
-        response.status === 503 || response.status === 429 || response.status === 500;
+        response.status === 503 ||
+        response.status === 502 ||
+        response.status === 429 ||
+        response.status === 500;
       if (isTransient && attempt < RETRY_DELAYS_MS.length) {
         await sleep(RETRY_DELAYS_MS[attempt]);
         continue;
@@ -257,7 +261,11 @@ export async function generateMarkdownNote(input: {
         if (res.status !== 200 || !res.text) {
           throw new Error(res.errorMessage ?? 'Groq note generation failed.');
         }
-        markdown = res.text;
+        const cleaned = stripOuterMarkdownFence(res.text).trim();
+        if (!cleaned) {
+          throw new Error('Groq returned empty notes.');
+        }
+        markdown = cleaned;
       } else {
         markdown = await generateMarkdownWithGemini(
           prompt,
