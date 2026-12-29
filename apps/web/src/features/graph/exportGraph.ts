@@ -277,7 +277,7 @@ export function exportGraphAsHtml(graph: KnowledgeGraph): void {
       keywords: n.keywords,
       pageRange: n.pageRange ?? null,
     })),
-  }).replace(/<\/script>/gi, '<\\/script>');
+  }).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
   const html = `<!doctype html>
 <html lang="en"${isDark ? ' class="dark"' : ''}>
@@ -487,7 +487,7 @@ export function exportGraphAsHtml(graph: KnowledgeGraph): void {
     const byId = new Map(DATA.nodes.map(n => [n.id, n]));
     const childrenMap = new Map();
     for (const n of DATA.nodes) {
-      const p = n.parentNodeId || '__root__';
+      const p = n.parentNodeId && byId.has(n.parentNodeId) ? n.parentNodeId : '__root__';
       if (!childrenMap.has(p)) childrenMap.set(p, []);
       childrenMap.get(p).push(n);
     }
