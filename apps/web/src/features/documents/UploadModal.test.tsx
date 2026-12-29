@@ -211,4 +211,51 @@ describe('UploadModal', () => {
     });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('preserves typed input when folders prop updates while modal stays open', () => {
+    const pdf = new File([new Uint8Array(64)], 'keep-me.pdf', { type: 'application/pdf' });
+
+    act(() => {
+      root.render(
+        <UploadModal
+          isOpen={true}
+          folders={FOLDERS}
+          onClose={vi.fn()}
+          onUpload={vi.fn()}
+        />,
+      );
+    });
+
+    act(() => {
+      findButton(container, '+ New Folder').click();
+    });
+    act(() => {
+      setValue(container.querySelector<HTMLInputElement>('#new-folder-name')!, 'Algorithms');
+      addFilesToInput(container.querySelector<HTMLInputElement>('input[type="file"]')!, [pdf]);
+    });
+
+    // Simulate a background upload updating `folders`
+    const updatedFolders: SubjectFolder[] = [
+      ...FOLDERS,
+      {
+        id: 'folder-cn',
+        name: 'Networks',
+        createdAt: '2026-01-03T00:00:00.000Z',
+        documents: [],
+      },
+    ];
+    act(() => {
+      root.render(
+        <UploadModal
+          isOpen={true}
+          folders={updatedFolders}
+          onClose={vi.fn()}
+          onUpload={vi.fn()}
+        />,
+      );
+    });
+
+    expect(container.querySelector<HTMLInputElement>('#new-folder-name')?.value).toBe('Algorithms');
+    expect(container.textContent).toContain('keep-me.pdf');
+  });
 });

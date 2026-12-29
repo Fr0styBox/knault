@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SubjectFolder } from '@knowledge-vault/shared';
 import { UploadDropzone } from './UploadDropzone';
 import { UploadFileList } from './UploadFileList';
@@ -35,9 +35,12 @@ export function UploadModal({
   const [newFolderDescription, setNewFolderDescription] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (!justOpened) return;
 
     if (initialFolderId && folders.some((f) => f.id === initialFolderId)) {
       setMode('existing');
