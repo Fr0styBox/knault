@@ -88,7 +88,7 @@ export async function callGroqChat(
           body: JSON.stringify({
             model,
             temperature: 0.1,
-            max_tokens: Math.min(options.maxTokens ?? 4096, 4096),
+            max_tokens: Math.max(1, Math.floor(options.maxTokens ?? 4096)),
             ...(options.jsonMode ? { response_format: { type: 'json_object' } } : {}),
             messages: [{ role: 'user', content: prompt }],
           }),
@@ -130,9 +130,19 @@ export async function callGroqChat(
       }
 
       const data = (await response.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
+        choices?: Array<{
+          finish_reason?: string | null;
+          message?: { content?: string };
+        }>;
       };
-      const text = data.choices?.[0]?.message?.content?.trim();
+      const choice = data.choices?.[0];
+      if (choice?.finish_reason === 'length') {
+        lastStatus = 502;
+        lastError = `Groq API (${model}) response was truncated (finish_reason: length).`;
+        console.warn(`[Groq] ${lastError}`);
+        continue;
+      }
+      const text = choice?.message?.content?.trim();
       if (!text) {
         lastStatus = 502;
         lastError = `Groq API (${model}) returned an empty response.`;
