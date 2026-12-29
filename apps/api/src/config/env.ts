@@ -1,9 +1,10 @@
 import path from 'node:path';
 import dotenv from 'dotenv';
 
-// Load monorepo root .env first (if present), then local apps/api/.env overrides.
-dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
+// Load local apps/api/.env before monorepo root .env because dotenv defaults to override: false.
+// Precedence: shell/process env > apps/api/.env > monorepo root ../../.env.
 dotenv.config();
+dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 
 const rawGeminiKey = process.env.GEMINI_API_KEY?.trim() ?? '';
 const geminiApiKey =

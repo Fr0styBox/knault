@@ -1,7 +1,8 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import type { NextFunction, Request, Response, Router } from 'express';
+import type { Router } from 'express';
+import { errorHandler } from '../../middleware/errorHandler.js';
 
 export function buildTestApp(...routers: Router[]) {
   const app = express();
@@ -9,9 +10,7 @@ export function buildTestApp(...routers: Router[]) {
   for (const router of routers) {
     app.use('/api', router);
   }
-  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-    res.status(400).json({ error: err.message || 'Internal server error' });
-  });
+  app.use(errorHandler);
   return app;
 }
 

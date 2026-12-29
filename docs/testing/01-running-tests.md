@@ -2,7 +2,7 @@
 
 All automated tests run via **Vitest** across both workspaces (`apps/api` and `apps/web`) with zero real external AI API calls. The legacy root `tests/*.test.mjs` suite has been migrated into `apps/api/src/__tests__/`.
 
-*Last checked: 2026-12-26*
+*Last checked: 2026-12-29*
 
 ## Commands
 
@@ -25,6 +25,8 @@ All automated tests run via **Vitest** across both workspaces (`apps/api` and `a
 | --- | --- | --- |
 | `src/__tests__/lib/chunkerAndTree.test.ts` | 4 | `chunkPages`, `finalizeTree`, and `slugifyFilename` |
 | `src/__tests__/lib/embedder.test.ts` | 2 | Deterministic L2-normalized local hash embeddings |
+| `src/__tests__/lib/env.test.ts` | 3 | `.env` load precedence (`process.env` > `apps/api/.env` > root `../../.env`) |
+| `src/__tests__/lib/errorHandler.test.ts` | 7 | `headersSent` guard, `MulterError` (`413`/`400`), `4xx` passthrough, `5xx` redaction |
 | `src/__tests__/lib/extractor.test.ts` | 5 | Supported extensions, Markdown/TXT/PPTX parsing, legacy `.ppt` rejection |
 | `src/__tests__/lib/hierarchy.test.ts` | 2 | Multi-level heading graph, noise filtering, sibling grouping fallback |
 | `src/__tests__/lib/noteGenerator.test.ts` | 2 | Filename slugify and offline structured Markdown note generation |

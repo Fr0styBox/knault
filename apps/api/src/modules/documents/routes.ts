@@ -30,17 +30,24 @@ const upload = multer({
   fileFilter: (_req, file, cb) => {
     const lower = file.originalname.toLowerCase();
     if (lower.endsWith('.ppt')) {
+      // Tag as 400 so the centralized error handler does not map validation rejections to 500
       cb(
-        new Error(
-          'Legacy .ppt files are not supported directly. Please convert to .pptx or .pdf.',
+        Object.assign(
+          new Error(
+            'Legacy .ppt files are not supported directly. Please convert to .pptx or .pdf.',
+          ),
+          { statusCode: 400 },
         ),
       );
       return;
     }
     if (!isSupportedDocumentExtension(file.originalname)) {
       cb(
-        new Error(
-          'Unsupported file type. Allowed: .pdf, .md, .txt, .docx, .pptx',
+        Object.assign(
+          new Error(
+            'Unsupported file type. Allowed: .pdf, .md, .txt, .docx, .pptx',
+          ),
+          { statusCode: 400 },
         ),
       );
       return;

@@ -1,7 +1,7 @@
 import cors from 'cors';
 import express from 'express';
-import type { NextFunction, Request, Response } from 'express';
 import { env } from './config/env.js';
+import { errorHandler } from './middleware/errorHandler.js';
 import { createVaultRouter } from './modules/documents/routes.js';
 import { PageStore } from './modules/graph/pageStore.js';
 import { StickyNoteStore } from './modules/graph/stickyNoteStore.js';
@@ -57,10 +57,7 @@ app.use(
 );
 
 // Centralized error handler
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error('[API Error]', err.message);
-  res.status(400).json({ error: err.message || 'Internal server error' });
-});
+app.use(errorHandler);
 
 app.listen(env.port, () => {
   const aiLabel = !ragSystem.aiEnabled
