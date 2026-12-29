@@ -27,14 +27,14 @@ All automated tests run via **Vitest** across both workspaces (`apps/api` and `a
 | `src/__tests__/lib/embedder.test.ts` | 2 | Deterministic L2-normalized local hash embeddings |
 | `src/__tests__/lib/env.test.ts` | 3 | `.env` load precedence (`process.env` > `apps/api/.env` > root `../../.env`) |
 | `src/__tests__/lib/errorHandler.test.ts` | 7 | `headersSent` guard, `MulterError` (`413`/`400`), `4xx` passthrough, `5xx` redaction |
-| `src/__tests__/lib/extractor.test.ts` | 5 | Supported extensions, Markdown/TXT/PPTX parsing, legacy `.ppt` rejection |
+| `src/__tests__/lib/extractor.test.ts` | 6 | Supported extensions, Markdown/TXT/PPTX parsing, legacy `.ppt` rejection, PDF cleanup |
 | `src/__tests__/lib/hierarchy.test.ts` | 2 | Multi-level heading graph, noise filtering, sibling grouping fallback |
 | `src/__tests__/lib/noteGenerator.test.ts` | 2 | Filename slugify and offline structured Markdown note generation |
-| `src/__tests__/services/stores.test.ts` | 3 | Isolated temp-workspace persistence for `VaultStore`, `StickyNoteStore`, `CreatedNoteStore` |
+| `src/__tests__/services/stores.test.ts` | 5 | Temp-workspace persistence, prototype-key safety, cascade `deleteDocument` |
 | `src/__tests__/services/vectorStore.test.ts` | 1 | Local vector upsert, folder-scoped search, persistence, and delete |
-| `src/__tests__/routes/documents.routes.test.ts` | 1 | Folder delete cleanup (`createdNoteStore`, `stickyNoteStore`, `pageStore`, vector error logging) |
+| `src/__tests__/routes/documents.routes.test.ts` | 2 | Folder delete cleanup, input validation, and pre-upload folder existence check |
 | `src/__tests__/routes/settings.routes.test.ts` | 1 | `GET`/`POST /api/settings/api-key` masking, save, select, remove |
-| `src/__tests__/routes/notes.routes.test.ts` | 2 | `404` checks and offline `direct` note generation without external fetch |
+| `src/__tests__/routes/notes.routes.test.ts` | 3 | `404` checks, input validation, and offline `direct` note generation |
 | `src/__tests__/integration/notesFlow.test.ts` | 1 | End-to-end create, list, download, delete, and post-delete `404` flow |
 | `src/__tests__/integration/ragPipeline.test.ts` | 1 | End-to-end offline document pipeline (zero AI calls) |
 

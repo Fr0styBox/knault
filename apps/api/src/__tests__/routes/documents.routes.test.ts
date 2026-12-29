@@ -79,4 +79,70 @@ describe('documents routes', () => {
 
     warnSpy.mockRestore();
   });
+
+  it('validates inputs and rejects missing folder uploads before buffering', async () => {
+    const { createVaultRouter } = await import('../../modules/documents/routes.js');
+    const { VaultStore } = await import('../../modules/graph/vaultStore.js');
+    const { PageStore } = await import('../../modules/graph/pageStore.js');
+    const { StickyNoteStore } = await import('../../modules/graph/stickyNoteStore.js');
+    const { CreatedNoteStore } = await import('../../modules/notes/noteStore.js');
+    const { RagSystem } = await import('../../rag/pipeline.js');
+
+    const vaultStore = new VaultStore();
+    const pageStore = new PageStore();
+    const stickyNoteStore = new StickyNoteStore();
+    const createdNoteStore = new CreatedNoteStore();
+    const ragSystem = new RagSystem({ mode: 'local', geminiApiKey: '', groqApiKey: '' });
+
+    const app = buildTestApp(
+      createVaultRouter(vaultStore, ragSystem, pageStore, stickyNoteStore, createdNoteStore),
+    );
+
+    await withTestServer(app, async (baseUrl) => {
+      // Missing / non-string body on POST /folders should return 400, not 500
+      const emptyFolderRes = await fetch(`${baseUrl}/api/folders`, {
+        method: 'POST',
+      });
+      expect(emptyFolderRes.status).toBe(400);
+
+      const nonStringFolderRes = await fetch(`${baseUrl}/api/folders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 12345 }),
+      });
+      expect(nonStringFolderRes.status).toBe(400);
+
+      // Missing folder on upload should short-circuit with 404 even with unsupported file type
+      const form = new FormData();
+      form.append('files', new Blob(['x']), 'unsupported.exe');
+      const uploadMissingFolderRes = await fetch(
+        `${baseUrl}/api/folders/nonexistent-folder/documents`,
+        {
+          method: 'POST',
+          body: form,
+        },
+      );
+      expect(uploadMissingFolderRes.status).toBe(404);
+
+      // POST /rag/search validation: missing body, non-string query, out-of-bounds topK
+      const emptySearchRes = await fetch(`${baseUrl}/api/rag/search`, {
+        method: 'POST',
+      });
+      expect(emptySearchRes.status).toBe(400);
+
+      const badQueryRes = await fetch(`${baseUrl}/api/rag/search`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: { bad: true } }),
+      });
+      expect(badQueryRes.status).toBe(400);
+
+      const badTopKRes = await fetch(`${baseUrl}/api/rag/search`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: 'deadlock', topK: 999 }),
+      });
+      expect(badTopKRes.status).toBe(400);
+    });
+  });
 });

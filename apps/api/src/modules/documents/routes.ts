@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import type {
   KnowledgeGraph,
@@ -81,8 +81,11 @@ export function createVaultRouter(
   });
 
   router.post('/folders', (req: Request, res: Response) => {
-    const { name, description } = req.body as { name?: string; description?: string };
-    if (!name || !name.trim()) {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const name = typeof body.name === 'string' ? body.name : '';
+    const description =
+      typeof body.description === 'string' ? body.description : undefined;
+    if (!name.trim()) {
       res.status(400).json({ error: 'Folder name is required.' });
       return;
     }
@@ -117,8 +120,22 @@ export function createVaultRouter(
     res.json({ deleted: true, removedDocuments: docIds.length });
   });
 
+  const ensureFolderExists = (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): void => {
+    const folderId = String(req.params.folderId);
+    if (!store.getFolder(folderId)) {
+      res.status(404).json({ error: 'Folder not found.' });
+      return;
+    }
+    next();
+  };
+
   router.post(
     '/folders/:folderId/documents',
+    ensureFolderExists,
     upload.array('files', 15),
     async (req: Request, res: Response) => {
       const folderId = String(req.params.folderId);
@@ -414,9 +431,8 @@ export function createVaultRouter(
         return;
       }
 
-      const { mode = 'consolidate' } = (req.body ?? {}) as {
-        mode?: 'consolidate' | 'full';
-      };
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const mode = body.mode === 'full' ? 'full' : 'consolidate';
       const existingGraph = store.getGraph(folderId);
       const firstDoc = folder.documents[0];
       if (!firstDoc) {
@@ -514,12 +530,14 @@ export function createVaultRouter(
     (req: Request, res: Response) => {
       const folderId = String(req.params.folderId);
       const nodeId = String(req.params.nodeId);
-      const { content, color } = (req.body ?? {}) as {
-        content?: string;
-        color?: StickyNoteColor;
-      };
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const content = typeof body.content === 'string' ? body.content : '';
+      const color =
+        typeof body.color === 'string'
+          ? (body.color as StickyNoteColor)
+          : undefined;
 
-      if (!content || !content.trim()) {
+      if (!content.trim()) {
         res.status(400).json({ error: 'Note content is required.' });
         return;
       }
@@ -539,10 +557,18 @@ export function createVaultRouter(
     (req: Request, res: Response) => {
       const folderId = String(req.params.folderId);
       const noteId = String(req.params.noteId);
-      const { content, color } = (req.body ?? {}) as {
-        content?: string;
-        color?: StickyNoteColor;
-      };
+      const body = (req.body ?? {}) as Record<string, unknown>;
+
+      if (body.content !== undefined && typeof body.content !== 'string') {
+        res.status(400).json({ error: 'Note content must be a string.' });
+        return;
+      }
+
+      const content = typeof body.content === 'string' ? body.content : undefined;
+      const color =
+        typeof body.color === 'string'
+          ? (body.color as StickyNoteColor)
+          : undefined;
 
       if (typeof content === 'string' && !content.trim()) {
         res.status(400).json({ error: 'Note content cannot be empty.' });
@@ -573,21 +599,40 @@ export function createVaultRouter(
   );
 
   router.post('/rag/search', async (req: Request, res: Response) => {
-    const { query, folderId, topK } = req.body as {
-      query?: string;
-      folderId?: string;
-      topK?: number;
-    };
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const query = typeof body.query === 'string' ? body.query.trim() : '';
 
-    if (!query || !query.trim()) {
+    if (!query) {
       res.status(400).json({ error: 'Search query is required.' });
       return;
     }
 
+    const folderId =
+      typeof body.folderId === 'string' && body.folderId.trim()
+        ? body.folderId.trim()
+        : undefined;
+
+    const MAX_TOP_K = 50;
+    let topK = 6;
+    if (body.topK !== undefined) {
+      if (
+        typeof body.topK !== 'number' ||
+        !Number.isInteger(body.topK) ||
+        body.topK < 1 ||
+        body.topK > MAX_TOP_K
+      ) {
+        res.status(400).json({
+          error: `topK must be an integer between 1 and ${MAX_TOP_K}.`,
+        });
+        return;
+      }
+      topK = body.topK;
+    }
+
     try {
-      const matches = await ragSystem.search(query.trim(), {
+      const matches = await ragSystem.search(query, {
         folderId,
-        topK: typeof topK === 'number' ? topK : 6,
+        topK,
       });
       res.json({ matches });
     } catch (error) {

@@ -8,6 +8,14 @@ import type { VaultStore } from '../graph/vaultStore.js';
 import { generateMarkdownNote } from './noteGenerator.js';
 import type { CreatedNoteStore } from './noteStore.js';
 
+const VALID_NOTE_STYLES = new Set<NoteStyle>([
+  'short',
+  'medium',
+  'detailed',
+  'direct',
+]);
+const MAX_CUSTOM_PROMPT_LENGTH = 2000;
+
 export function createNotesRouter(
   vaultStore: VaultStore,
   pageStore: PageStore,
@@ -39,10 +47,32 @@ export function createNotesRouter(
         return;
       }
 
-      const { style, customPrompt } = (req.body ?? {}) as {
-        style?: NoteStyle;
-        customPrompt?: string;
-      };
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      if (
+        body.style !== undefined &&
+        (typeof body.style !== 'string' ||
+          !VALID_NOTE_STYLES.has(body.style as NoteStyle))
+      ) {
+        res.status(400).json({ error: 'Invalid note style.' });
+        return;
+      }
+      if (
+        body.customPrompt !== undefined &&
+        typeof body.customPrompt !== 'string'
+      ) {
+        res.status(400).json({ error: 'customPrompt must be a string.' });
+        return;
+      }
+
+      const style = body.style as NoteStyle | undefined;
+      const customPrompt =
+        typeof body.customPrompt === 'string' ? body.customPrompt : undefined;
+      if (customPrompt && customPrompt.trim().length > MAX_CUSTOM_PROMPT_LENGTH) {
+        res.status(400).json({
+          error: `customPrompt must be at most ${MAX_CUSTOM_PROMPT_LENGTH} characters.`,
+        });
+        return;
+      }
 
       const content = buildNodeContentResponse(node, graph.nodes, folder, pageStore);
       const { note, aiError } = await generateMarkdownNote({

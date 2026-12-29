@@ -108,4 +108,52 @@ describe('notes routes', () => {
 
     fetchSpy.mockRestore();
   });
+
+  it('rejects non-string or oversized customPrompt and invalid style with 400', async () => {
+    const { createNotesRouter } = await import('../../modules/notes/routes.js');
+    const { VaultStore } = await import('../../modules/graph/vaultStore.js');
+    const { PageStore } = await import('../../modules/graph/pageStore.js');
+    const { CreatedNoteStore } = await import('../../modules/notes/noteStore.js');
+    const { RagSystem } = await import('../../rag/pipeline.js');
+
+    const vaultStore = new VaultStore();
+    const pageStore = new PageStore();
+    const noteStore = new CreatedNoteStore();
+    const ragSystem = new RagSystem({ mode: 'local', geminiApiKey: '', groqApiKey: '' });
+    const { folder } = seedSampleFolder(vaultStore, pageStore);
+
+    const app = buildTestApp(createNotesRouter(vaultStore, pageStore, ragSystem, noteStore));
+
+    await withTestServer(app, async (baseUrl) => {
+      const badStyleRes = await fetch(
+        `${baseUrl}/api/folders/${folder.id}/nodes/node-scheduling/make-notes`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ style: 'unknown-style' }),
+        },
+      );
+      expect(badStyleRes.status).toBe(400);
+
+      const nonStringPromptRes = await fetch(
+        `${baseUrl}/api/folders/${folder.id}/nodes/node-scheduling/make-notes`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ style: 'direct', customPrompt: 123 }),
+        },
+      );
+      expect(nonStringPromptRes.status).toBe(400);
+
+      const longPromptRes = await fetch(
+        `${baseUrl}/api/folders/${folder.id}/nodes/node-scheduling/make-notes`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ style: 'direct', customPrompt: 'a'.repeat(2001) }),
+        },
+      );
+      expect(longPromptRes.status).toBe(400);
+    });
+  });
 });
