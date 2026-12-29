@@ -25,9 +25,15 @@ const aiProvider = (
         : 'gemini'
 ) as 'gemini' | 'groq';
 
+const parsedPort = Number(process.env.PORT || 5000);
+const port =
+  Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort <= 65535
+    ? parsedPort
+    : 5000;
+
 export const env = {
   host: process.env.HOST?.trim() || '127.0.0.1',
-  port: Number(process.env.PORT || 5000),
+  port,
   vectorStore: (process.env.VECTOR_STORE === 'chroma' ? 'chroma' : 'local') as
     | 'local'
     | 'chroma',

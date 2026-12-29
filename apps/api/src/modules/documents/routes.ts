@@ -113,6 +113,10 @@ export function createVaultRouter(
 
   router.delete('/folders/:folderId', async (req: Request, res: Response) => {
     const folderId = String(req.params.folderId);
+    if (!store.getFolder(folderId)) {
+      res.status(404).json({ error: 'Folder not found.' });
+      return;
+    }
     const docIds = store.deleteFolder(folderId);
     stickyNoteStore.deleteByFolder(folderId);
     createdNoteStore.deleteByFolder(folderId);
@@ -348,7 +352,8 @@ export function createVaultRouter(
         }
       }
 
-      res.status(201).json({
+      const hasReady = results.some((r) => r.document.status === 'ready');
+      res.status(hasReady ? 201 : 422).json({
         folder: store.getFolder(folderId),
         results,
         ...(mergeError ? { mergeError } : {}),
@@ -427,6 +432,10 @@ export function createVaultRouter(
         return;
       }
       const pageNumber = Number(req.params.pageNumber);
+      if (!Number.isInteger(pageNumber) || pageNumber < 1) {
+        res.status(400).json({ error: 'pageNumber must be a positive integer.' });
+        return;
+      }
       const pages = pageStore.getPages(documentId);
 
       if (pages.length === 0) {
@@ -668,6 +677,13 @@ export function createVaultRouter(
 
       if (!content.trim()) {
         res.status(400).json({ error: 'Note content is required.' });
+        return;
+      }
+
+      const folder = store.getFolder(folderId);
+      const graph = store.getGraph(folderId);
+      if (!folder || !graph || !graph.nodes.some((n) => n.id === nodeId)) {
+        res.status(404).json({ error: 'Folder or node not found.' });
         return;
       }
 

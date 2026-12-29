@@ -103,10 +103,16 @@ export function createNotesRouter(
       return;
     }
 
+    const safeFilename =
+      note.filename
+        .replace(/[\r\n"\\/:*?<>|]+/g, '-')
+        .replace(/^\.+/, '')
+        .trim() || 'notes.md';
+
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="${note.filename}"`,
+      `attachment; filename="${safeFilename}"`,
     );
     res.send(note.markdown);
   });
