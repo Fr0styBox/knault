@@ -29,14 +29,34 @@ export function isSupportedDocumentExtension(filename: string): boolean {
 }
 
 function decodeXmlEntities(raw: string): string {
-  return raw
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_m, code) => String.fromCharCode(Number(code)))
-    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => String.fromCharCode(parseInt(hex, 16)));
+  // Decode in a single pass so &amp;lt; is not double-decoded to <, and use fromCodePoint for non-BMP chars.
+  return raw.replace(
+    /&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/g,
+    (match, entity: string) => {
+      switch (entity) {
+        case 'amp':
+          return '&';
+        case 'lt':
+          return '<';
+        case 'gt':
+          return '>';
+        case 'quot':
+          return '"';
+        case 'apos':
+          return "'";
+        default: {
+          const codePoint = entity.startsWith('#x')
+            ? parseInt(entity.slice(2), 16)
+            : parseInt(entity.slice(1), 10);
+          return Number.isInteger(codePoint) &&
+            codePoint >= 0 &&
+            codePoint <= 0x10ffff
+            ? String.fromCodePoint(codePoint)
+            : match;
+        }
+      }
+    },
+  );
 }
 
 function splitLinesIntoPages(

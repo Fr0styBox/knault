@@ -161,12 +161,27 @@ function classifyHeading(
     }
   }
 
-  // Font-size based major headings (only when PDF actually provides varied font sizes)
-  if (medianFontSize > 0 && line.fontSize >= medianFontSize * 1.45) {
-    return { level: 1, type: 'unit', label: text };
-  }
-  if (medianFontSize > 0 && line.fontSize >= medianFontSize * 1.25 && isCleanTitleCase(text)) {
-    return { level: 2, type: 'topic', label: text };
+  // Font-size based headings (distinct buckets preserve Markdown H1=22, H2=20, H3=18, H4=16 over body=10)
+  if (medianFontSize > 0) {
+    const ratio = line.fontSize / medianFontSize;
+    if (ratio >= 2.1) {
+      return { level: 1, type: 'unit', label: text };
+    }
+    if (ratio >= 1.9) {
+      return { level: 2, type: 'topic', label: text };
+    }
+    if (ratio >= 1.7) {
+      return { level: 3, type: 'subtopic', label: text };
+    }
+    if (ratio >= 1.55) {
+      return { level: 4, type: 'concept', label: text };
+    }
+    if (ratio >= 1.45) {
+      return { level: 1, type: 'unit', label: text };
+    }
+    if (ratio >= 1.25 && isCleanTitleCase(text)) {
+      return { level: 2, type: 'topic', label: text };
+    }
   }
 
   // Short descriptive colon headings (e.g. "Primary Key:") nested below current parent
