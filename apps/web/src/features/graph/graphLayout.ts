@@ -1,14 +1,14 @@
 import type { KnowledgeNode, StickyNote } from '@knowledge-vault/shared';
 import type { FlowTreeNode } from './TreeNode';
 
-function getNodeWidth(depth: number): number {
+export function getNodeWidth(depth: number): number {
   if (depth === 0) return 180;
   if (depth === 1) return 205;
   if (depth === 2) return 195;
   return 184;
 }
 
-function getNodeSlotHeight(depth: number): number {
+export function getNodeSlotHeight(depth: number): number {
   if (depth === 0) return 86;
   if (depth === 1) return 80;
   if (depth === 2) return 68;

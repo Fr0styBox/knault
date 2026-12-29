@@ -1,6 +1,7 @@
 import type { Edge } from '@xyflow/react';
 import type { KnowledgeGraph, KnowledgeNode } from '@knowledge-vault/shared';
 import type { FlowTreeNode } from './TreeNode';
+import { getNodeSlotHeight, getNodeWidth } from './graphLayout';
 
 const PNG_LEVEL_COLORS = [
   { lightBg: '#ecfdf5', lightBorder: '#34d399', darkBg: '#0f2f26', darkBorder: '#34d399', accent: '#059669' }, // Emerald
@@ -114,9 +115,8 @@ export function exportGraphAsPng(
   let maxY = -Infinity;
 
   for (const fn of flowNodes) {
-    const isRoot = fn.data.depth === 0;
-    const w = isRoot ? 190 : 210;
-    const h = isRoot ? 62 : 66;
+    const w = getNodeWidth(fn.data.depth);
+    const h = Math.min(66, getNodeSlotHeight(fn.data.depth) - 8);
     const x = fn.position.x;
     const y = fn.position.y;
     boxes.set(fn.id, { x, y, w, h, node: fn });

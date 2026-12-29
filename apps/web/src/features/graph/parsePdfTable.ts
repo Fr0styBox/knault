@@ -103,6 +103,7 @@ function isStopLine(line: string): boolean {
 function collectDataTokens(
   rawLines: string[],
   startIndex: number,
+  colCount: number,
 ): { tokens: string[]; nextIndex: number; trailingText: string } {
   const rawTokens: string[] = [];
   let i = startIndex;
@@ -126,7 +127,14 @@ function collectDataTokens(
   ) {
     cut -= 1;
   }
-  if (cut === rawTokens.length) return { tokens: rawTokens, nextIndex: i, trailingText: '' };
+  const trailingCount = rawTokens.length - cut;
+  // Keep a single trailing TitleCase cell when tokens already align to complete rows (e.g., "Pune").
+  if (
+    trailingCount === 0 ||
+    (trailingCount === 1 && colCount > 0 && rawTokens.length % colCount === 0)
+  ) {
+    return { tokens: rawTokens, nextIndex: i, trailingText: '' };
+  }
   return {
     tokens: rawTokens.slice(0, cut),
     nextIndex: i,
@@ -150,7 +158,11 @@ function tryParseWrappedHeaderTable(rawLines: string[], startIndex: number): Par
   const orderedHeaders =
     orderHeadersFromContext(rawLines, startIndex, headerBag) ?? headerBag;
 
-  const { tokens, nextIndex, trailingText } = collectDataTokens(rawLines, startIndex + 3);
+  const { tokens, nextIndex, trailingText } = collectDataTokens(
+    rawLines,
+    startIndex + 3,
+    orderedHeaders.length,
+  );
   if (tokens.length < orderedHeaders.length * 2) return null;
 
   const rows = buildRowsFromDataTokens(tokens, orderedHeaders.length);
@@ -163,7 +175,11 @@ function tryParseUppercaseFlatTable(rawLines: string[], startIndex: number): Par
   const headers = parseUppercaseTokens(rawLines[startIndex] ?? '', 3, 12);
   if (!headers) return null;
 
-  const { tokens, nextIndex, trailingText } = collectDataTokens(rawLines, startIndex + 1);
+  const { tokens, nextIndex, trailingText } = collectDataTokens(
+    rawLines,
+    startIndex + 1,
+    headers.length,
+  );
   if (tokens.length < headers.length * 2) return null;
 
   const rows = buildRowsFromDataTokens(tokens, headers.length);

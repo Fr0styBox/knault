@@ -86,4 +86,25 @@ describe('parsePdfBlocks', () => {
       },
     ]);
   });
+
+  it('keeps trailing TitleCase cell in last row of uppercase-header numeric table', () => {
+    const sample = [
+      'ID ROLL MARKS CITY',
+      '1 101 88 Delhi',
+      '2 102 92 Mumbai',
+      '3 103 77 Pune',
+    ].join('\n');
+
+    expect(parsePdfBlocks(sample)).toEqual([
+      {
+        kind: 'table',
+        headers: ['ID', 'ROLL', 'MARKS', 'CITY'],
+        rows: [
+          ['1', '101', '88', 'Delhi'],
+          ['2', '102', '92', 'Mumbai'],
+          ['3', '103', '77', 'Pune'],
+        ],
+      },
+    ]);
+  });
 });
