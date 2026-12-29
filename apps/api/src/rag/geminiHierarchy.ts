@@ -796,12 +796,14 @@ async function consolidatePass1Tree(
       }
 
       nodeCounter += 1;
-      const nodeId = `${meta.documentId}_ai_cov_${nodeCounter}_${sanitizeId(item.label) || 'node'}`;
+      const docId = item.documentId ?? meta.documentId;
+      const docName = item.documentName ?? meta.documentName;
+      const nodeId = `${docId}_ai_cov_${nodeCounter}_${sanitizeId(item.label) || 'node'}`;
       nodes.push({
         id: nodeId,
         parentNodeId: bestParent.id,
-        documentId: meta.documentId,
-        documentName: meta.documentName,
+        documentId: docId,
+        documentName: docName,
         label: item.label,
         type: nodeTypeForLevel(bestParent.level + 1),
         level: bestParent.level + 1,
@@ -1108,6 +1110,14 @@ export async function mergeNewBatchIntoExistingGraph(
       ? wrapper.targetParentId
       : null;
 
+  if (Array.isArray(wrapper.sourceIds)) {
+    for (const sid of wrapper.sourceIds) {
+      if (pass1ById.has(sid)) {
+        coveredIds.add(sid);
+      }
+    }
+  }
+
   let anchorParentId: string;
   if (matchedExistingId) {
     anchorParentId = matchedExistingId;
@@ -1128,7 +1138,11 @@ export async function mergeNewBatchIntoExistingGraph(
       type: nodeTypeForLevel(1),
       level: 1,
       summary: l1Summary,
-      keywords: Array.isArray(wrapper.keywords) ? wrapper.keywords.slice(0, 8) : [],
+      keywords: Array.isArray(wrapper.keywords)
+        ? wrapper.keywords
+            .filter((k): k is string => typeof k === 'string' && Boolean(k.trim()))
+            .slice(0, 8)
+        : [],
       references: buildReferences(
         l1Pages,
         pageTextByNumber,
