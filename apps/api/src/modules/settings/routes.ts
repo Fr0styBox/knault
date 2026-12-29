@@ -155,14 +155,28 @@ export function createSettingsRouter(
 
   router.post('/settings/api-key', (req: Request, res: Response) => {
     const body = (req.body ?? {}) as {
-      provider?: AiProvider;
+      provider?: unknown;
       apiKey?: unknown;
-      action?: 'save' | 'remove' | 'select';
+      action?: unknown;
     };
-    const stored = loadStoredSettings();
-    const targetProvider: AiProvider =
-      body.provider === 'groq' ? 'groq' : 'gemini';
+
+    if (body.provider !== 'gemini' && body.provider !== 'groq') {
+      res.status(400).json({
+        error: "Invalid provider. Expected 'gemini' or 'groq'.",
+      });
+      return;
+    }
+    const targetProvider: AiProvider = body.provider;
+
     const action = body.action ?? 'save';
+    if (action !== 'save' && action !== 'remove' && action !== 'select') {
+      res.status(400).json({
+        error: "Invalid action. Expected 'save', 'remove', or 'select'.",
+      });
+      return;
+    }
+
+    const stored = loadStoredSettings();
 
     if (action === 'select') {
       stored.provider = targetProvider;
@@ -178,12 +192,18 @@ export function createSettingsRouter(
       }
     } else {
       const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+      if (!apiKey) {
+        res.status(400).json({
+          error: 'apiKey must be a non-empty string when saving.',
+        });
+        return;
+      }
       if (targetProvider === 'groq') {
         stored.groqApiKey = apiKey;
-        if (apiKey) stored.provider = 'groq';
+        stored.provider = 'groq';
       } else {
         stored.geminiApiKey = apiKey;
-        if (apiKey) stored.provider = 'gemini';
+        stored.provider = 'gemini';
       }
     }
 

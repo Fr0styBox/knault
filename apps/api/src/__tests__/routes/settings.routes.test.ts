@@ -95,4 +95,69 @@ describe('settings routes', () => {
       expect(removed.groq.source).toBe('none');
     });
   });
+
+  it('rejects invalid provider, unknown action, or empty apiKey without wiping saved keys', async () => {
+    const { createSettingsRouter } = await import('../../modules/settings/routes.js');
+    const { RagSystem } = await import('../../rag/pipeline.js');
+
+    const ragSystem = new RagSystem({
+      mode: 'local',
+      geminiApiKey: '',
+      groqApiKey: '',
+      aiProvider: 'gemini',
+    });
+    const app = buildTestApp(
+      createSettingsRouter(ragSystem, {
+        geminiApiKey: '',
+        groqApiKey: '',
+      }),
+    );
+
+    await withTestServer(app, async (baseUrl) => {
+      // Save a valid key first
+      const saveRes = await fetch(`${baseUrl}/api/settings/api-key`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: 'groq',
+          apiKey: 'gsk_keepThisKey9999',
+          action: 'save',
+        }),
+      });
+      expect(saveRes.status).toBe(200);
+
+      // Invalid provider -> 400
+      const badProviderRes = await fetch(`${baseUrl}/api/settings/api-key`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: 'openai', action: 'save', apiKey: 'sk-123' }),
+      });
+      expect(badProviderRes.status).toBe(400);
+
+      // Unknown action (typo) -> 400
+      const badActionRes = await fetch(`${baseUrl}/api/settings/api-key`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: 'groq', action: 'delete' }),
+      });
+      expect(badActionRes.status).toBe(400);
+
+      // Missing/blank apiKey on save -> 400
+      const emptyKeyRes = await fetch(`${baseUrl}/api/settings/api-key`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: 'groq', action: 'save', apiKey: '   ' }),
+      });
+      expect(emptyKeyRes.status).toBe(400);
+
+      // Verify the previously saved key is still intact
+      const statusRes = await fetch(`${baseUrl}/api/settings/api-key`);
+      const status = (await statusRes.json()) as {
+        groq: { hasKey: boolean; source: string; maskedKey: string };
+      };
+      expect(status.groq.hasKey).toBe(true);
+      expect(status.groq.source).toBe('user');
+      expect(status.groq.maskedKey).toBe('gsk_••••••••9999');
+    });
+  });
 });
