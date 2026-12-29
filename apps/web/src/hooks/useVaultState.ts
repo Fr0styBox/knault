@@ -233,15 +233,23 @@ export function useVaultState() {
       setSelectedFolderId(response.folder.id);
       setActiveGraph(null);
 
-      const chromaIssues = response.results.filter((r) => !r.storedInChroma);
+      const failedUploads = response.results.filter((r) => Boolean(r.error));
+      const chromaIssues = response.results.filter(
+        (r) => !r.error && !r.storedInChroma,
+      );
       const aiIssues = response.results.filter((r) => r.aiError);
       const usedAi = response.results.some((r) => r.graphSource === 'gemini');
 
-      if (chromaIssues.length > 0) {
+      if (failedUploads.length > 0) {
+        const firstErr = failedUploads[0].error ?? 'Unknown extraction error.';
+        const hitQuota = aiIssues.some((r) => isQuotaError(r.aiError ?? ''));
+        if (hitQuota) setQuotaExceeded(true);
         setStatusBanner({
-          type: 'warning',
+          type: 'error',
           message:
-            'Topic tree graph built! Vector store could not save chunks — check your VECTOR_STORE settings.',
+            failedUploads.length === response.results.length
+              ? `Upload failed: ${firstErr}`
+              : `${failedUploads.length} file(s) failed to process: ${firstErr}`,
         });
       } else if (aiIssues.length > 0) {
         const errMsg = aiIssues[0].aiError ?? '';
@@ -252,6 +260,12 @@ export function useVaultState() {
           message: hitQuota
             ? 'API quota / rate limit reached! Graph built with heading parser fallback. Open Settings → API Key to switch provider or update your key.'
             : `Graph built with heading parser fallback (AI error: ${errMsg}).`,
+        });
+      } else if (chromaIssues.length > 0) {
+        setStatusBanner({
+          type: 'warning',
+          message:
+            'Topic tree graph built! Vector store could not save chunks — check your VECTOR_STORE settings.',
         });
       } else {
         if (usedAi) setQuotaExceeded(false);
