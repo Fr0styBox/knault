@@ -208,9 +208,18 @@ export function createSettingsRouter(
     }
 
     saveSettingsToDisk(stored);
-    ragSystem.setGeminiApiKey(stored.geminiApiKey?.trim() || envKeys.geminiApiKey.trim());
-    ragSystem.setGroqApiKey(stored.groqApiKey?.trim() || envKeys.groqApiKey.trim());
-    ragSystem.setAiProvider(stored.provider ?? (ragSystem.groqApiKey && !ragSystem.geminiApiKey ? 'groq' : 'gemini'));
+    const nextGeminiKey = stored.geminiApiKey?.trim() || envKeys.geminiApiKey.trim();
+    const nextGroqKey = stored.groqApiKey?.trim() || envKeys.groqApiKey.trim();
+    // Only update keys that actually changed so switching provider preserves the other provider's quota state.
+    if (nextGeminiKey !== ragSystem.geminiApiKey) {
+      ragSystem.setGeminiApiKey(nextGeminiKey);
+    }
+    if (nextGroqKey !== ragSystem.groqApiKey) {
+      ragSystem.setGroqApiKey(nextGroqKey);
+    }
+    ragSystem.setAiProvider(
+      stored.provider ?? (ragSystem.groqApiKey && !ragSystem.geminiApiKey ? 'groq' : 'gemini'),
+    );
 
     res.json(buildStatus());
   });

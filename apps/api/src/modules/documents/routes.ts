@@ -615,8 +615,10 @@ export function createVaultRouter(
             rebuiltEdges = mergedEdges;
           }
           source = 'gemini';
+          ragSystem.recordAiResult(ragSystem.activeProvider, undefined);
         } catch (err) {
           aiError = err instanceof Error ? err.message : 'Gemini rebuild failed.';
+          ragSystem.recordAiResult(ragSystem.activeProvider, aiError);
           // Preserve an existing populated graph on transient AI failure so sticky-note nodeIds stay intact.
           if (existingGraph && existingGraph.nodes.length > 1) {
             res.status(502).json({
