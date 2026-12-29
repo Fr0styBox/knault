@@ -38,13 +38,23 @@ export function finalizeTree(
     }
   }
 
-  // Normalize parent links & prevent cycles
+  // Normalize parent links & break self- or multi-node cycles
+  const breakCycle = (nodeId: string): string | null => {
+    const start = nodeMap.get(nodeId);
+    let curr = start?.parentNodeId ?? null;
+    if (!curr || !nodeMap.has(curr) || curr === nodeId) return null;
+    const seen = new Set<string>([nodeId]);
+    while (curr && nodeMap.has(curr)) {
+      if (seen.has(curr)) return null;
+      seen.add(curr);
+      curr = nodeMap.get(curr)?.parentNodeId ?? null;
+    }
+    return start?.parentNodeId ?? null;
+  };
+
   const childrenMap = new Map<string | null, KnowledgeNode[]>();
   for (const node of nodeMap.values()) {
-    const parentId =
-      node.parentNodeId && nodeMap.has(node.parentNodeId) && node.parentNodeId !== node.id
-        ? node.parentNodeId
-        : null;
+    const parentId = breakCycle(node.id);
     node.parentNodeId = parentId;
     const list = childrenMap.get(parentId) ?? [];
     list.push(node);
@@ -114,7 +124,10 @@ export function finalizeTree(
       const kids = childrenMap.get(parent.id) ?? [];
 
       if (kids.length > maxChildren) {
-        const groupSize = Math.min(8, Math.max(5, Math.ceil(kids.length / 6)));
+        const groupSize = Math.max(
+          Math.ceil(kids.length / maxChildren),
+          Math.min(8, Math.max(5, Math.ceil(kids.length / 6))),
+        );
         const newGroups: KnowledgeNode[] = [];
 
         for (let i = 0; i < kids.length; i += groupSize) {
