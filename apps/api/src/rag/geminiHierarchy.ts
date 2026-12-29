@@ -409,13 +409,33 @@ function normalizePageNumbers(nums: unknown, maxPage: number): number[] {
   ).sort((a, b) => a - b);
 }
 
+export type ScopedExtractedPage = ExtractedPage & { documentId?: string };
+
+function buildPageTextMap(pages: ScopedExtractedPage[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const p of pages) {
+    // Key by documentId:pageNumber so page 1 of a later document never overwrites page 1 of an earlier one.
+    if (p.documentId) {
+      map.set(`${p.documentId}:${p.pageNumber}`, p.text);
+    }
+    if (!map.has(String(p.pageNumber))) {
+      map.set(String(p.pageNumber), p.text);
+    }
+  }
+  return map;
+}
+
 function buildReferences(
   pageNums: number[],
-  pageTextByNumber: Map<number, string>,
+  pageTextByKey: Map<string, string>,
   fallbackText: string,
+  documentId?: string,
 ) {
   return pageNums.slice(0, 8).map((pageNumber) => {
-    const rawPage = pageTextByNumber.get(pageNumber) ?? '';
+    const rawPage =
+      (documentId ? pageTextByKey.get(`${documentId}:${pageNumber}`) : undefined) ??
+      pageTextByKey.get(String(pageNumber)) ??
+      '';
     const snippet = rawPage
       ? rawPage.replace(/\s+/g, ' ').trim().slice(0, 220)
       : fallbackText.slice(0, 220);
@@ -454,7 +474,7 @@ export async function buildGeminiHierarchy(
 ): Promise<{ nodes: KnowledgeNode[]; edges: KnowledgeEdge[]; maxDepth: number }> {
   const model = options.model || DEFAULT_MODEL;
   const maxPage = Math.max(...pages.map((p) => p.pageNumber), 1);
-  const pageTextByNumber = new Map(pages.map((p) => [p.pageNumber, p.text]));
+  const pageTextByNumber = buildPageTextMap(pages);
   const maxChars =
     options.provider === 'groq' ? GROQ_MAX_BATCH_CHARS : MAX_BATCH_CHARS;
   const batches = buildPageBatches(pages, maxChars);
@@ -532,7 +552,7 @@ export async function buildGeminiHierarchy(
  */
 export async function consolidateExistingOutline(
   existingNodes: KnowledgeNode[],
-  pages: ExtractedPage[],
+  pages: ScopedExtractedPage[],
   meta: {
     folderId: string;
     folderName: string;
@@ -588,7 +608,7 @@ export async function consolidateExistingOutline(
 async function consolidatePass1Tree(
   pass1Roots: Pass1Item[],
   pass1ById: Map<string, Pass1Item>,
-  pages: ExtractedPage[],
+  pages: ScopedExtractedPage[],
   meta: {
     folderId: string;
     folderName: string;
@@ -599,7 +619,7 @@ async function consolidatePass1Tree(
 ): Promise<{ nodes: KnowledgeNode[]; edges: KnowledgeEdge[]; maxDepth: number }> {
   const model = options.model || DEFAULT_MODEL;
   const maxPage = Math.max(...pages.map((p) => p.pageNumber), 1);
-  const pageTextByNumber = new Map(pages.map((p) => [p.pageNumber, p.text]));
+  const pageTextByNumber = buildPageTextMap(pages);
 
   const rootId = `subject_${sanitizeId(meta.folderId) || meta.folderId}`;
   const rootNode: KnowledgeNode = {
@@ -714,7 +734,12 @@ async function consolidatePass1Tree(
         level,
         summary,
         keywords: Array.from(keywordSet).slice(0, 8),
-        references: buildReferences(pageNumbers, pageTextByNumber, summary),
+        references: buildReferences(
+          pageNumbers,
+          pageTextByNumber,
+          summary,
+          resolvedDocId,
+        ),
         pageRange:
           pageNumbers.length > 0
             ? { start: pageNumbers[0], end: pageNumbers[pageNumbers.length - 1] }
@@ -774,7 +799,12 @@ async function consolidatePass1Tree(
         level: bestParent.level + 1,
         summary: item.summary,
         keywords: item.keywords,
-        references: buildReferences(item.pageNumbers, pageTextByNumber, item.summary),
+        references: buildReferences(
+          item.pageNumbers,
+          pageTextByNumber,
+          item.summary,
+          item.documentId ?? meta.documentId,
+        ),
         pageRange:
           item.pageNumbers.length > 0
             ? {
@@ -844,7 +874,7 @@ export async function mergeNewBatchIntoExistingGraph(
   existingNodes: KnowledgeNode[],
   existingEdges: KnowledgeEdge[],
   newBatchNodes: KnowledgeNode[],
-  newBatchPages: ExtractedPage[],
+  newBatchPages: ScopedExtractedPage[],
   meta: {
     folderId: string;
     folderName: string;
@@ -908,9 +938,7 @@ export async function mergeNewBatchIntoExistingGraph(
   }
 
   const maxPage = Math.max(...newBatchPages.map((p) => p.pageNumber), 1);
-  const pageTextByNumber = new Map(
-    newBatchPages.map((p) => [p.pageNumber, p.text]),
-  );
+  const pageTextByNumber = buildPageTextMap(newBatchPages);
 
   const fallbackLabel =
     meta.documentName.replace(/\.[^.]+$/, '').trim() || 'Added Notes';
@@ -1042,7 +1070,12 @@ export async function mergeNewBatchIntoExistingGraph(
         level,
         summary,
         keywords: Array.from(keywordSet).slice(0, 8),
-        references: buildReferences(pageNumbers, pageTextByNumber, summary),
+        references: buildReferences(
+          pageNumbers,
+          pageTextByNumber,
+          summary,
+          resolvedDocId,
+        ),
         pageRange:
           pageNumbers.length > 0
             ? { start: pageNumbers[0], end: pageNumbers[pageNumbers.length - 1] }
@@ -1088,7 +1121,12 @@ export async function mergeNewBatchIntoExistingGraph(
       level: 1,
       summary: l1Summary,
       keywords: Array.isArray(wrapper.keywords) ? wrapper.keywords.slice(0, 8) : [],
-      references: buildReferences(l1Pages, pageTextByNumber, l1Summary),
+      references: buildReferences(
+        l1Pages,
+        pageTextByNumber,
+        l1Summary,
+        meta.documentId,
+      ),
       pageRange:
         l1Pages.length > 0
           ? { start: l1Pages[0], end: l1Pages[l1Pages.length - 1] }
@@ -1123,7 +1161,12 @@ export async function mergeNewBatchIntoExistingGraph(
       level: 2,
       summary: item.summary,
       keywords: item.keywords,
-      references: buildReferences(item.pageNumbers, pageTextByNumber, item.summary),
+      references: buildReferences(
+        item.pageNumbers,
+        pageTextByNumber,
+        item.summary,
+        docId,
+      ),
       pageRange:
         item.pageNumbers.length > 0
           ? {

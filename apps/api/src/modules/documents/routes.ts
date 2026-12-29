@@ -156,7 +156,7 @@ export function createVaultRouter(
         preExistingGraph && preExistingGraph.nodes.length > 1,
       );
       const batchNodes: KnowledgeNode[] = [];
-      const batchPages: ExtractedPage[] = [];
+      const batchPages: Array<ExtractedPage & { documentId?: string }> = [];
       const batchDocs: VaultDocument[] = [];
       const results = [];
 
@@ -192,7 +192,7 @@ export function createVaultRouter(
           if (hadExistingGraph) {
             store.addDocumentAndGraph(folder.id, doc, [], []);
             batchNodes.push(...ragResult.nodes);
-            batchPages.push(...ragResult.pages);
+            batchPages.push(...ragResult.pages.map((p) => ({ ...p, documentId })));
             batchDocs.push(doc);
           } else {
             store.addDocumentAndGraph(folder.id, doc, ragResult.nodes, ragResult.edges, {
@@ -282,7 +282,7 @@ export function createVaultRouter(
         ) {
           try {
             const allPages = updatedFolder.documents.flatMap((d) =>
-              pageStore.getPages(d.id),
+              pageStore.getPages(d.id).map((p) => ({ ...p, documentId: d.id })),
             );
             if (allPages.length > 0) {
               const primaryDoc = updatedFolder.documents[0];
