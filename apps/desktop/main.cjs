@@ -12,9 +12,25 @@ let mainWindow = null;
 
 function isApiReachable() {
   return new Promise((resolve) => {
-    const req = http.get(`http://127.0.0.1:${API_PORT}/api/settings/api-key`, (res) => {
-      res.resume();
-      resolve(res.statusCode < 500);
+    const req = http.get(`http://127.0.0.1:${API_PORT}/api/health`, (res) => {
+      if (res.statusCode !== 200) {
+        res.resume();
+        resolve(false);
+        return;
+      }
+      let body = '';
+      res.setEncoding('utf-8');
+      res.on('data', (chunk) => {
+        if (body.length < 4096) body += chunk;
+      });
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(body);
+          resolve(parsed && parsed.status === 'ok');
+        } catch {
+          resolve(false);
+        }
+      });
     });
     req.on('error', () => resolve(false));
     req.setTimeout(800, () => {
