@@ -74,12 +74,59 @@ function buildPageBatches(
   return batches;
 }
 
-function extractJsonText(raw: string): string {
+export function extractJsonText(raw: string): string {
   const trimmed = raw.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-  const body = fenced ? fenced[1].trim() : trimmed;
-  // Remove trailing commas before closing braces/brackets if the model emitted any
-  return body.replace(/,\s*([}\]])/g, '$1');
+  // Anchor outer fences and match greedily so inner code fences inside JSON strings stay intact.
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*)\s*```$/i);
+  return fenced ? fenced[1].trim() : trimmed;
+}
+
+function stripTrailingCommasOutsideStrings(input: string): string {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    if (inString) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+
+    if (ch === ',') {
+      let j = i + 1;
+      while (j < input.length && /\s/.test(input[j])) j += 1;
+      if (input[j] === '}' || input[j] === ']') {
+        continue;
+      }
+    }
+
+    out += ch;
+  }
+
+  return out;
+}
+
+export function parseAiJson(raw: string): unknown {
+  const body = extractJsonText(raw);
+  try {
+    return JSON.parse(body);
+  } catch {
+    return JSON.parse(stripTrailingCommasOutsideStrings(body));
+  }
 }
 
 function buildPass1Prompt(
@@ -260,7 +307,7 @@ async function callGeminiOnce(
   }
 
   try {
-    const parsed = JSON.parse(extractJsonText(rawText)) as
+    const parsed = parseAiJson(rawText) as
       | { children?: AiTreeNode[] }
       | AiTreeNode[];
     if (Array.isArray(parsed)) return { status: 200, nodes: parsed };
@@ -295,7 +342,7 @@ async function callGeminiWithRetry(
       throw new Error(res.errorMessage ?? 'Groq request failed.');
     }
     try {
-      const parsed = JSON.parse(extractJsonText(res.text)) as
+      const parsed = parseAiJson(res.text) as
         | { children?: AiTreeNode[] }
         | AiTreeNode[];
       if (Array.isArray(parsed)) return parsed;
