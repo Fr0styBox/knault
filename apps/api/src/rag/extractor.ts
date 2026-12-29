@@ -241,12 +241,16 @@ async function extractPptxPages(fileBuffer: Buffer): Promise<ExtractedPage[]> {
 
   for (const entry of slideEntries) {
     const xml = await zip.files[entry.name].async('string');
-    const paragraphMatches = xml.match(/<a:p\b[^>]*>[\s\S]*?<\/a:p>/g) ?? [];
+    // Reject self-closing <a:p/> and <a:t/> (and non-<a:t> prefixes like <a:tab>) so raw XML is never swallowed.
+    const paragraphMatches =
+      xml.match(/<a:p(?:\s[^>]*)?(?<!\/)>[\s\S]*?<\/a:p>/g) ?? [];
     const lines: ExtractedLine[] = [];
 
     for (let idx = 0; idx < paragraphMatches.length; idx++) {
       const para = paragraphMatches[idx];
-      const textRuns = Array.from(para.matchAll(/<a:t[^>]*>([\s\S]*?)<\/a:t>/g))
+      const textRuns = Array.from(
+        para.matchAll(/<a:t(?:\s[^>]*)?(?<!\/)>([\s\S]*?)<\/a:t>/g),
+      )
         .map((m) => decodeXmlEntities(m[1]))
         .join('')
         .replace(/\s+/g, ' ')

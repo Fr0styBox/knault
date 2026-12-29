@@ -64,6 +64,23 @@ describe('extractor', () => {
     expect(pages[1].lines[0].text).toBe('Normalization');
   });
 
+  it('ignores self-closing <a:p/>, <a:t/>, and <a:tab/> tags in PPTX slides', async () => {
+    const zip = new JSZip();
+    zip.file(
+      'ppt/slides/slide1.xml',
+      '<p:sld><a:p/><a:p><a:r><a:t/><a:tab/><a:t>Clean Title</a:t></a:r></a:p><a:p><a:r><a:t xml:space="preserve">Body text</a:t></a:r></a:p></p:sld>',
+    );
+    const buf = await zip.generateAsync({ type: 'nodebuffer' });
+
+    const pages = await extractDocumentPages(buf, 'self-closing.pptx');
+
+    expect(pages).toHaveLength(1);
+    expect(pages[0].lines.map((l) => l.text)).toEqual([
+      'Clean Title',
+      'Body text',
+    ]);
+  });
+
   it('rejects legacy binary .ppt with helpful message', async () => {
     await expect(
       extractDocumentPages(Buffer.from('binary'), 'old.ppt'),
