@@ -1,0 +1,103 @@
+# 01 — Bug Tracker
+
+Simple, agent-friendly list of verified bugs in **knault**. Update the status column and summary counts whenever a bug is fixed.
+
+*Last checked: 2026-12-29*
+
+## Summary
+
+| Severity | Total | Fixed | Open |
+| --- | --- | --- | --- |
+| Critical | 1 | 0 | 1 |
+| High | 17 | 0 | 17 |
+| Medium | 25 | 2 | 23 |
+| Low | 15 | 0 | 15 |
+| **Total** | **58** | **2** | **56** |
+
+> Status key: `OPEN` = not fixed yet · `FIXED` = fixed and verified with tests.
+
+---
+
+## Critical
+
+| ID | Status | Area | Problem (Simple English) | File | Fix |
+| --- | --- | --- | --- | --- | --- |
+| `C-01` | `OPEN` | Docker | Both Dockerfiles copy missing `tsconfig.json` instead of `tsconfig.base.json`, and `Dockerfile.api` uses Node 20 which crashes `pdfjs-dist` 6.5.x (`Promise.withResolvers`, `URL.parse`). | `Dockerfile.api:1,6,18`, `Dockerfile.web:1,9` | Copy `tsconfig.base.json` and switch Dockerfiles to `node:24-alpine`. |
+
+---
+
+## High
+
+| ID | Status | Area | Problem (Simple English) | File | Fix |
+| --- | --- | --- | --- | --- | --- |
+| `H-01` | `OPEN` | Security | `documentId` is used directly in a file path. `..%2F` can read `.json` files outside `data/pages/`. | `apps/api/src/modules/graph/pageStore.ts:59`, `apps/api/src/modules/documents/routes.ts:349` | Validate `documentId` with `/^[a-zA-Z0-9_-]+$/` and check path stays inside `PAGES_DIR`. |
+| `H-02` | `OPEN` | API | `rebuild-graph` only reads `documents[0]` (the newest file), so rebuilding deletes graph nodes for all older files in the folder. | `apps/api/src/modules/documents/routes.ts:389-396,468` | Rebuild across all `folder.documents`. |
+| `H-03` | `OPEN` | API | If AI fails during `rebuild-graph` (429/timeout/503), it overwrites a good AI graph with a basic heading graph. | `apps/api/src/modules/documents/routes.ts:446-468` | Keep existing graph on AI error and return an error/warning instead. |
+| `H-04` | `OPEN` | Security | `POST /settings/api-key` turns unknown actions into `save` and missing `apiKey` into `""`, silently wiping saved API keys. | `apps/api/src/modules/settings/routes.ts:162-188` | Validate `provider`, `action`, and require non-empty `apiKey` for `save`; return `400` otherwise. |
+| `H-05` | `OPEN` | Security | CORS allows `origin: 'null'`, API has no auth, and server binds to all interfaces (`0.0.0.0`). | `apps/api/src/index.ts:20-29,64` | Default bind to `127.0.0.1` and restrict `origin: 'null'`. |
+| `H-06` | `OPEN` | Data | All 5 JSON stores + local vector store overwrite files directly and turn corrupt JSON into empty data silently. | `vaultStore.ts`, `stickyNoteStore.ts`, `pageStore.ts`, `noteStore.ts`, `settings/routes.ts`, `localVectorStore.ts` | Write to a temp file then rename atomically; back up corrupt files instead of wiping. |
+| `H-07` | `OPEN` | API | `totalPages` is counted twice on incremental upload, and two simultaneous uploads can overwrite each other's graph changes. | `apps/api/src/modules/documents/routes.ts:117,156,221`, `vaultStore.ts:145-149` | Don't mutate live graph objects; snapshot base `totalPages` and serialize per-folder writes. |
+| `H-08` | `OPEN` | RAG | Multi-document graph merge/consolidation maps pages only by `pageNumber`, so later files overwrite page 1, 2, etc. from earlier files. | `apps/api/src/rag/geminiHierarchy.ts:555,864-866`, `apps/api/src/modules/documents/routes.ts:244-279` | Key page text by `${documentId}:${pageNumber}`. |
+| `H-09` | `OPEN` | RAG | Groq client caps `max_tokens` at `4096` even when callers ask for `8192` or `12288`, and ignores `finish_reason === 'length'`. | `apps/api/src/rag/groqClient.ts:91,132-139` | Respect caller token limits and treat truncated responses as errors. |
+| `H-10` | `OPEN` | RAG | `extractJsonText` breaks when JSON contains inner code fences and removes `,}` / `,]` even inside normal text strings. | `apps/api/src/rag/geminiHierarchy.ts:77-83` | Anchor outer fence stripping and only clean trailing commas on parse fallback. |
+| `H-11` | `OPEN` | RAG | When a heading repeats under the same parent, the fallback parser skips pushing it back on the stack, so following content goes under the wrong parent. | `apps/api/src/rag/hierarchyBuilder.ts:282-306` | Reuse/push the existing sibling node back onto the stack. |
+| `H-12` | `OPEN` | RAG | PPTX XML regex matches self-closing `<a:p/>` and `<a:t/>` tags, pulling raw XML into slide text. | `apps/api/src/rag/extractor.ts:233-240` | Match only non-self-closing `<a:p>` and `<a:t>` tags (or use an XML parser). |
+| `H-13` | `OPEN` | Web | When a file fails to parse on upload, UI shows a misleading `VECTOR_STORE` warning instead of the real `r.error` message. | `apps/web/src/hooks/useVaultState.ts:234-261` | Check `r.error` first before checking `!r.storedInChroma` and `aiError`. |
+| `H-14` | `OPEN` | Web | `UploadModal` resets everything the user typed whenever `folders` updates in the background. | `apps/web/src/features/documents/UploadModal.tsx:39-55` | Only reset when `isOpen` changes from `false` to `true`. |
+| `H-15` | `OPEN` | Web | `parseMarkdown` breaks on single-line triple-backtick code, tables without a blank line before them, and `---` lines after `|`. | `apps/web/src/features/notes/parseMarkdown.ts:32-44,53-68,101-109` | Tighten fence and table separator rules; stop paragraph loop before tables. |
+| `H-16` | `OPEN` | Desktop | `isApiReachable()` accepts any HTTP status `< 500` (even `403`/`404`), so another app on port `5000` (e.g. macOS AirPlay) stops the embedded API from starting. | `apps/desktop/main.cjs:13-25` | Check `/api/health` for HTTP `200` and `{ status: 'ok' }`. |
+| `H-17` | `OPEN` | Web | Exported PNG nodes overlap vertically at depth ≥ 3 (`66px` vs `58px`), and `parsePdfTable` strips TitleCase cells from the last row of mixed numeric tables. | `apps/web/src/features/graph/exportGraph.ts:113-118`, `apps/web/src/features/graph/parsePdfTable.ts:109-127` | Reuse layout heights from `graphLayout.ts` and tighten trailing-text trimming. |
+
+---
+
+## Medium
+
+| ID | Status | Area | Problem (Simple English) | File | Fix |
+| --- | --- | --- | --- | --- | --- |
+| `M-01` | `FIXED` | Config | Root `../../.env` loaded before `apps/api/.env`, so local `.env` could not override root values. | `apps/api/src/config/env.ts:4-7` | **Fixed 2026-12-29:** Load local `.env` first, then root fallback. Tested in `env.test.ts`. |
+| `M-02` | `FIXED` | API | Error handler returned HTTP `400` with raw `err.message` for all errors and skipped `res.headersSent`. | `apps/api/src/middleware/errorHandler.ts`, `apps/api/src/index.ts:60`, `apps/api/src/modules/documents/routes.ts:30-54` | **Fixed 2026-12-29:** Added shared `errorHandler` with `headersSent` guard, `413`/`400`/`500` mapping, and `5xx` redaction. Tested in `errorHandler.test.ts`. |
+| `M-03` | `OPEN` | API | Deleting a folder never calls `createdNoteStore.deleteByFolder`, leaving orphaned generated notes behind. | `apps/api/src/index.ts:49`, `apps/api/src/modules/documents/routes.ts:84-97` | Pass `createdNoteStore` to `createVaultRouter` and delete folder notes. |
+| `M-04` | `OPEN` | API | Deleting a document leaves orphaned child nodes, stale `totalPages`/`maxDepth`, and silently swallows vector delete errors. | `apps/api/src/modules/graph/vaultStore.ts:151-174`, `apps/api/src/modules/documents/routes.ts:304-308` | Reparent/clean descendants, recompute stats, and log vector delete errors. |
+| `M-05` | `OPEN` | API | Plain-object lookups don't use `Object.hasOwn`, so IDs like `toString` or `constructor` crash or return fake `200`. | `stickyNoteStore.ts`, `vaultStore.ts:146` | Use `Object.hasOwn` (or `Map` / `Object.create(null)`). |
+| `M-06` | `OPEN` | API | Missing request body/type checks (`req.body ?? {}`, `topK`, `customPrompt` length) and multer buffers up to 375 MB before checking if folder exists. | `apps/api/src/modules/documents/routes.ts:24-49,74,490,551`, `apps/api/src/modules/notes/routes.ts:43-57` | Validate types/limits and check folder existence before buffering uploads. |
+| `M-07` | `OPEN` | API | Incremental merge failure logs a warning but still returns `201 Created` with `status: 'ready'` and no nodes in the graph. | `apps/api/src/modules/documents/routes.ts:226-230` | Surface the merge error in the response or attach under a fallback branch. |
+| `M-08` | `OPEN` | API | `buildNodeContentResponse` slices siblings across different documents and computes bad `effectiveRange` for multi-doc nodes. | `apps/api/src/modules/graph/contentService.ts:114-201` | Filter siblings strictly by matching `documentId`. |
+| `M-09` | `OPEN` | API | `PageStore.cache` grows forever with no limit, and every missing `documentId` scans `vectors.json` synchronously. | `apps/api/src/modules/graph/pageStore.ts:56,107` | Add cache eviction and skip vector scans for unknown IDs. |
+| `M-10` | `OPEN` | API | Saving any API key clears quota state for both providers, and `rebuild-graph` never records quota errors. | `apps/api/src/modules/settings/routes.ts:191-192`, `apps/api/src/modules/documents/routes.ts:446-450` | Only reset quota for the changed provider and record errors from `rebuild-graph`. |
+| `M-11` | `OPEN` | Security | `settings.json` saves plaintext API keys with default file permissions (`0644`). | `apps/api/src/modules/settings/routes.ts:50` | Use mode `0o700` for `data/` and `0o600` for `settings.json`. |
+| `M-12` | `OPEN` | RAG | `chromaStore` passes `embeddingFunction: undefined` instead of `null`, so ChromaDB v3 still invokes its default embedding function. | `apps/api/src/rag/chromaStore.ts:33` | Pass `embeddingFunction: null`. |
+| `M-13` | `OPEN` | RAG | `extractPdfPages` never calls `pdfDocument.destroy()` or `loadingTask.destroy()`, leaking memory on every PDF upload. | `apps/api/src/rag/extractor.ts:93-159` | Destroy both inside a `finally` block. |
+| `M-14` | `OPEN` | RAG | Non-429 error on the last Groq model stops 429 retries early; `response.json()` is unguarded across 3 AI clients. | `groqClient.ts:132,144`, `geminiHierarchy.ts:243`, `noteGenerator.ts:142` | Track `sawRateLimit` boolean and wrap `response.json()` in `try/catch`. |
+| `M-15` | `OPEN` | RAG | Groq note generation skips `stripOuterMarkdownFence`; Gemini checks empty after stripping and doesn't retry HTTP `502`. | `apps/api/src/modules/notes/noteGenerator.ts:153,159-166,241-250` | Strip fences on both paths, check emptiness after stripping, retry `502`. |
+| `M-16` | `OPEN` | RAG | `mergeNewBatchIntoExistingGraph` ignores `wrapper.sourceIds` (creates duplicate nodes); `consolidatePass1Tree` drops doc attribution on uncovered items. | `apps/api/src/rag/geminiHierarchy.ts:723-724,1018-1057` | Resolve `wrapper.sourceIds` into `coveredIds` and preserve `item.documentId`. |
+| `M-17` | `OPEN` | RAG | Multi-node cycles drop subtrees in `finalizeTree` or stack-overflow in `convert()`; fallback grouping breaks for `> 81` children. | `apps/api/src/rag/treeUtils.ts:41-52,116-175`, `geminiHierarchy.ts:515,836` | Detect multi-node cycles with a `visited` set and re-queue oversized parents. |
+| `M-18` | `OPEN` | RAG | `decodeXmlEntities` double-decodes `&amp;` and truncates non-BMP characters; Markdown H1–H4 all flatten to level 1 in fallback parser. | `apps/api/src/rag/extractor.ts:30-39`, `apps/api/src/rag/hierarchyBuilder.ts:165` | Decode `&amp;` last with `String.fromCodePoint`; map H1–H4 to separate levels. |
+| `M-19` | `OPEN` | Web | `useVaultState` calls API before login and never clears state on logout; `<KnowledgeGraphView>` has no `key={folderId}`, flashing stale data. | `apps/web/src/App.tsx:11-12,45`, `apps/web/src/hooks/useVaultState.ts:89-134` | Gate fetching on auth, reset state on logout, and add `key={vault.activeGraph.folderId}`. |
+| `M-20` | `OPEN` | Web | `SettingsModal` keeps typed API key & `showKey` across reopen; rapid provider switching has a race condition and swallows errors. | `apps/web/src/components/settings/useApiKeySettings.ts:24-103` | Reset input/visibility on close, guard async switches, and show errors. |
+| `M-21` | `OPEN` | Web | Async race conditions in `handleOpenGraph`, `handleDeleteDocument`, `processingFolders`, `useGraphSearch`, `useMakeNotesAction`, and `useGraphStickyNotes` (plus unhandled rejections). | `useVaultState.ts`, `useGraphSearch.ts`, `useMakeNotesAction.ts`, `useGraphStickyNotes.ts`, `StickyNoteCard.tsx`, `StickyNoteComposer.tsx` | Use request-ID refs, per-folder upload counters, and catch rejected promises. |
+| `M-22` | `OPEN` | Web | Drag resize listeners aren't cleaned up on unmount or `pointercancel`, leaving cursor/selection stuck. | `useVaultState.ts:136-164`, `useGraphPanelResize.ts:26-57` | Listen for `pointercancel` and clean up on unmount. |
+| `M-23` | `OPEN` | Web | `Ctrl+U`/`Ctrl+,` stack overlapping `z-50` modals (one `Escape` closes both); `parseJson` throws `SyntaxError` on HTML/empty responses; sidebar graph open breaks Back button; non-quota `aiError` is silently ignored on Make Notes. | `AppLayout.tsx:58-77`, `api.ts:34-40`, `useVaultState.ts:281-292,325-343` | Guard modal shortcuts, safe-parse JSON, set `activeSection('notes')`, show warning banner. |
+| `M-24` | `OPEN` | Security | HTML export only escapes `</script>`, leaving `<script` breakout/XSS possible; orphan nodes are dropped in exported HTML. | `apps/web/src/features/graph/exportGraph.ts:255,441-446` | Escape `<` as `\u003c` and promote nodes with missing parents to root. |
+| `M-25` | `OPEN` | Desktop / Infra | Missing single-instance lock & quit race in Electron; custom `PORT` disconnects UI from API; Nginx `50m` cap rejects uploads up to `375 MB`; greedy row anchor split in `pdfTableRows.ts`; weak client auth/upload validation. | `apps/desktop/main.cjs:7,37-69`, `docker/nginx.conf:8`, `pdfTableRows.ts:54-66`, `uploadValidation.ts:36-40`, `useAuthSession.ts:14-26` | Add single-instance lock/quit flag, expose port via preload, align Nginx limit, prefer exact table width, tighten validation. |
+
+---
+
+## Low
+
+| ID | Status | Area | Problem (Simple English) | File |
+| --- | --- | --- | --- | --- |
+| `L-01` | `OPEN` | API | `DELETE /folders/:folderId` returns `200` for missing folders instead of `404`. | `apps/api/src/modules/documents/routes.ts:84-97` |
+| `L-02` | `OPEN` | API | `POST .../notes` creates sticky notes for nonexistent folder/node IDs. | `apps/api/src/modules/documents/routes.ts:479-504` |
+| `L-03` | `OPEN` | API | Invalid `PORT=abc` becomes `NaN`; invalid `pageNumber=abc` returns `404` instead of `400`. | `apps/api/src/config/env.ts:29`, `routes.ts:352` |
+| `L-04` | `OPEN` | API | Upload returns `201 Created` even when every file in the batch fails. | `apps/api/src/modules/documents/routes.ts:177-193,287` |
+| `L-05` | `OPEN` | API | `Content-Disposition` uses `note.filename` from disk without re-sanitizing. | `apps/api/src/modules/notes/routes.ts:79` |
+| `L-06` | `OPEN` | API | `PageStore.deletePages` can throw `ENOENT` on concurrent deletes (`rmSync({ force: true })`). | `apps/api/src/modules/graph/pageStore.ts:102` |
+| `L-07` | `OPEN` | Cross | `source` / `graphSource` hardcoded to `'gemini'` when Groq is active. | `packages/shared/src/index.ts`, `routes.ts`, `noteGenerator.ts`, `CreatedNotesView.tsx` |
+| `L-08` | `OPEN` | Cross | `isQuotaError` regex matches bare `429` / `exceeded` and causes false positives. | `useVaultState.ts:63-69`, `pipeline.ts:42-47` |
+| `L-09` | `OPEN` | Web | `URL.revokeObjectURL` runs immediately after `anchor.click()`, risking cancelled downloads. | `apps/web/src/lib/api.ts:241-250`, `exportGraph.ts:30-38` |
+| `L-10` | `OPEN` | Web | 4 API helpers don't wrap `folderId`/`documentId` in `encodeURIComponent`. | `apps/web/src/lib/api.ts:77,86,97,105` |
+| `L-11` | `OPEN` | Web | `CreatedNotesView`: `showRaw` leaks across notes and cards aren't keyboard-accessible. | `apps/web/src/features/notes/CreatedNotesView.tsx:21,136` |
+| `L-12` | `OPEN` | Web | Minor UI issues: dropzone flicker over children, bold-with-`*` regex, literal backticks in `ApiKeyTab`, hardcoded `"PDF"` copy, `Next →` enabled before load. | `UploadDropzone.tsx`, `MarkdownBlock.tsx`, `ApiKeyTab.tsx:66`, `UploadModal.tsx`, `GraphPagesTab.tsx:60` |
+| `L-13` | `OPEN` | Graph | `BULLET_LINE_RE` matches `*emphasis*`; `PNG_LEVEL_COLORS` mismatches edge colors at depth ≥ 4; `wrapText` drops words without `…`. | `pdfBlockHelpers.ts:11`, `exportGraph.ts:5-12,40-69` |
+| `L-14` | `OPEN` | RAG | Negative `chunkOverlap` when `chunkSize < 50`; `parseRetryDelayMs` misses `2m15s`; custom Groq model rotates off index 0; single oversized page isn't split; `chromaStore` upserts unbatched. | `chunker.ts:32`, `groqClient.ts:35,46-56`, `geminiHierarchy.ts:48-75`, `chromaStore.ts:37-55` |
+| `L-15` | `OPEN` | Tooling | `dev:desktop` misses `@knowledge-vault/shared` build step on a fresh checkout; `bundle-api.mjs` targets `node20`. | `package.json:9`, `apps/desktop/bundle-api.mjs:20` |
