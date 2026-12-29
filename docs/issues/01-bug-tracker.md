@@ -9,10 +9,10 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 | Severity | Total | Fixed | Open |
 | --- | --- | --- | --- |
 | Critical | 1 | 1 | 0 |
-| High | 17 | 16 | 1 |
+| High | 17 | 17 | 0 |
 | Medium | 25 | 9 | 16 |
 | Low | 15 | 0 | 15 |
-| **Total** | **58** | **26** | **32** |
+| **Total** | **58** | **27** | **31** |
 
 > Status key: `OPEN` = not fixed yet · `FIXED` = fixed and verified with tests.
 
@@ -45,7 +45,7 @@ Simple, agent-friendly list of verified bugs in **knault**. Update the status co
 | `H-13` | `FIXED` | Web | When a file fails to parse on upload, UI shows a misleading `VECTOR_STORE` warning instead of the real `r.error` message. | `apps/web/src/hooks/useVaultState.ts` | **Fixed (`7872b58`):** Checked `r.error` and `aiIssues` before `!r.storedInChroma`. |
 | `H-14` | `FIXED` | Web | `UploadModal` resets everything the user typed whenever `folders` updates in the background. | `apps/web/src/features/documents/UploadModal.tsx` | **Fixed (`8cf7589`):** Reset only on `isOpen` `false -> true` transition + test. |
 | `H-15` | `FIXED` | Web | `parseMarkdown` breaks on single-line triple-backtick code, tables without a blank line before them, and `---` lines after `|`. | `apps/web/src/features/notes/parseMarkdown.ts` | **Fixed (`6710cb1`):** Handled single-line fences, strict table separators, paragraph break + tests. |
-| `H-16` | `OPEN` | Desktop | `isApiReachable()` accepts any HTTP status `< 500` (even `403`/`404`), so another app on port `5000` (e.g. macOS AirPlay) stops the embedded API from starting. | `apps/desktop/main.cjs:13-25` | Check `/api/health` for HTTP `200` and `{ status: 'ok' }`. |
+| `H-16` | `FIXED` | Desktop | `isApiReachable()` accepts any HTTP status `< 500` (even `403`/`404`), so another app on port `5000` (e.g. macOS AirPlay) stops the embedded API from starting. | `apps/desktop/main.cjs:13-38` | **Fixed (`32eb101`):** Probes `/api/health`, requires HTTP `200` and `{ status: 'ok' }`. |
 | `H-17` | `FIXED` | Web | Exported PNG nodes overlap vertically at depth ≥ 3 (`66px` vs `58px`), and `parsePdfTable` strips TitleCase cells from the last row of mixed numeric tables. | `apps/web/src/features/graph/exportGraph.ts`, `parsePdfTable.ts`, `graphLayout.ts` | **Fixed (`0c3346f`):** Reused `graphLayout` sizing and preserved aligned trailing TitleCase cell + test. |
 
 ---
